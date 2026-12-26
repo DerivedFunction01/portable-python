@@ -1,0 +1,42 @@
+# Verification Report
+
+Snapshot under test: `20261226T2041Z-r1`, bundle `portable-py312-core`, schema 1.3.0, platform linux-x86_64 unless stated. Every check below was run; a check that was not run is recorded as not run.
+
+## Artifact freeze
+
+`scripts/build_snapshot.py` downloaded the pinned upstream artifacts and hashed the actual bytes. The runtime hashes match upstream's published `.sha256` files exactly.
+
+- cpython 3.12.8+20250106 linux-x86_64 install_only tar.gz: `c8032747c8e44ce0164236fa70a6b767a43ef778dc51b99bd18f25984f8cba3b`
+- cpython 3.12.8+20250106 windows-x86_64 install_only tar.gz: `088964802ba013b6e4d727a0841b0c8328108e629d52b2f5a6ba8813074d3694`
+- uv 0.5.20 linux-x86_64 binary: `ae859d6c2102b58381e9d508fc754ad5483c994aa1060da3fe8e29f4f9c70541`
+- uv 0.5.20 windows-x86_64 binary: `2611da31769379c52994597ede4830883275e8d558e06c08444b91345d48742d`
+- wheelhouse zip (packaging 24.2, pip 24.3.1): `b73a84bbf12ec2f7740ca4889e4e616ec9ab868e55ba8b6b02e829b36004d187`
+
+The release config validates against the schema with zero errors and contains zero placeholder hashes. Artifacts are partitioned at 8 MiB (runtime linux: 8 parts, runtime windows: 5 parts, wheelhouse: 1 part).
+
+## Published bucket
+
+`scripts/publish_bucket.py` published the snapshot to the public bucket `DerivedFunction1/portable-python` under `core/linux-x86_64/py312`, snapshot directory first and `current.json` last, plus `consumer/runner.py` and `consumer/CONSUMER-SPEC.md` at the bucket root. Bucket state after publish: 25 files, 195,700,234 bytes, public.
+
+## Proof runs
+
+- Unit suites: 35 tests pass (`python3 -m unittest discover -s tests`), covering the config validator, adapters and safe extraction, the install engine, and the bootstrap lifecycle. `archive_parts.py --self-test` passes 6/6.
+- Bootstrap install (producer path): `bootstrap.py` installed the snapshot into a fresh root; the launcher runs Python 3.12.8 with packaging 24.2 importable. Runner used: uv.
+- Consumer install from a local directory: `consumer/runner.py install --source-dir` into a fresh root; smoke import packaging 24.2 passes; launcher works.
+- Consumer install from the public bucket, anonymous (no token in the environment): `consumer/runner.py install --bucket hf://buckets/DerivedFunction1/portable-python/core/linux-x86_64/py312` into a fresh root; smoke import packaging 24.2 passes; the installed interpreter reports Python 3.12.8.
+- Consumer install with `--use-pip-fallback` from a local directory: passes, runner recorded as pip-fallback, smoke import packaging 24.2 passes.
+- Tamper test: one byte appended to a runtime part in a copied prefix; the consumer runner rejected the install at part verification and created no instance.
+- Unpack: `consumer/runner.py unpack` on the wheelhouse cache directory joined the partitioned zip and extracted both wheels.
+
+## Deviations from the spec text, found by implementation
+
+- The pinned 20250106 Windows runtime asset is a `.tar.gz`, not the `.zip` the starter example anticipated. The release config corrects that adapter to `local_tarball` in place; the starter example is unchanged.
+- EC-02 (case-folded duplicate members) as written would reject the genuine upstream CPython tarball, which legitimately carries case-differing terminfo members (2621a and 2621A). The check now applies only when the target filesystem is case-insensitive.
+- Archive link safety is judged by the resolved target: a relative symlink whose target stays inside the extraction root (the upstream terminfo shape) is accepted; a link resolving outside is rejected.
+- uv's pip interface has no `--frozen` flag. Frozen semantics are carried by the exact-pinned, hash-checked lockfile used with `--offline --require-hashes`.
+- The parts manifest schema version is settled at 1.0.0 in `archive_parts.py`; manifests written as 1.2.0 remain readable.
+
+## Not run
+
+- Windows install end to end: no Windows non-administrator user account is available in this environment. The Windows runtime and uv hashes are frozen and verified against upstream, and the Windows adapter, lockfile, and launcher forms are in the release config, but no Windows install is claimed.
+- Linux aarch64 and Windows arm64 targets: not built; the schema and config carry the platform enum, and the build script pins x86_64 artifacts only.

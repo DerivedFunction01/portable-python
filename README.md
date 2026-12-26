@@ -12,19 +12,26 @@ A reproducible, user-level, offline-first Portable Python distribution system fo
 - `docs/SKILLS.md` indexes the registered skills derived from the spec.
 - `tests/test_bundle_example.py` holds the stdlib-only structural checks for the starter bundle.
 
-## Implementation steps
+## Implementation
 
-1. Schema validator and core config loader.
-2. Pluggable source and destination adapter registry.
-3. Offline cache, wheelhouse, and hash-pinned lockfile engine.
-4. User-level bootstrap entrypoint and platform wrappers.
-5. Cross-platform offline verification matrix and real artifact freeze.
+All five steps are implemented as code and scripts.
 
-Steps 2 to 4 run as parallel lanes once Step 1 lands; Step 5 consumes their outputs. Each step is carried by its registered skill, indexed in `docs/SKILLS.md`.
+1. Schema validator and core config loader: `core/config_loader.py`.
+2. Pluggable source and destination adapter registry: `core/adapters/`.
+3. Offline cache, wheelhouse, and hash-pinned lockfile engine: `core/install_engine.py`.
+4. User-level bootstrap entrypoint and platform wrappers: `bootstrap.py`, with the full local instance lifecycle (install, replace, rollback, uninstall, drift, stale-lock recovery).
+5. Real artifact freeze and verification: `scripts/build_snapshot.py` builds a snapshot with real SHA-256 hashes (no placeholders) and `docs/VERIFICATION_REPORT.md` records the proof runs.
+
+Publishing and consuming are scripts, not manual steps:
+
+- `scripts/publish_bucket.py` publishes a built snapshot to a Hugging Face bucket, `current.json` last.
+- `consumer/runner.py` is the single-file, standard-library-only consumer runner described in `consumer/CONSUMER-SPEC.md`. It installs from a public bucket or from a local directory, and can unpack a directory of tarballs and zips.
+- The frozen release config is the snapshot's `bundle.json`, produced by the snapshot build and published with the snapshot.
 
 ## Verify
 
 ```sh
 python3 archive_parts.py --self-test
 python3 -m unittest discover -s tests
+python3 bootstrap.py --config bundle.example.json --root /tmp/pp --dry-run
 ```

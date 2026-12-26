@@ -27,7 +27,9 @@ import sys
 import tempfile
 from typing import Dict, List, Optional, Tuple
 
-SCHEMA_VERSION = "1.2.0"
+MANIFEST_SCHEMA_VERSION = "1.0.0"
+ACCEPTED_MANIFEST_VERSIONS = ("1.0.0", "1.2.0")
+SCHEMA_VERSION = MANIFEST_SCHEMA_VERSION
 DEFAULT_CHUNK_SIZE = 50 * 1024 * 1024  # 50 MiB
 DEFAULT_MIN_CHUNK_SIZE = 1 * 1024 * 1024  # 1 MiB
 DEFAULT_MAX_CHUNK_SIZE = 512 * 1024 * 1024  # 512 MiB
@@ -151,6 +153,8 @@ def _load_manifest(manifest_path: str) -> Dict:
     missing = [k for k in required_keys if k not in data]
     if missing:
         raise ValueError(f"Manifest missing required keys: {missing}")
+    if data["schema_version"] not in ACCEPTED_MANIFEST_VERSIONS:
+        raise ValueError(f"Unsupported manifest schema_version: {data['schema_version']}")
     if data["part_count"] != len(data["parts"]):
         raise ValueError(
             f"Manifest part_count ({data['part_count']}) != len(parts) ({len(data['parts'])})"
