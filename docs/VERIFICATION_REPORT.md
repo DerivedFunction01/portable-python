@@ -41,6 +41,12 @@ The release config validates against the schema with zero errors and contains ze
 - `consumer/bootstrap.sh` installed the snapshot from the public bucket in a clean environment (`env -i`, no token), using only bash, curl, tar, and sha256sum: it read `runtime_manifest` from `current.json`, verified every part hash, joined and verified the full archive hash, extracted the runtime, and handed off to the extracted Python for `runner.py finalize`. Smoke import packaging 24.2 passes; the launcher reports Python 3.12.8. The script's only reference to Python is locating the extracted binary.
 - `consumer/bootstrap.ps1` carries the same two phases for Windows PowerShell with curl.exe, tar.exe, and Get-FileHash. Not run: no Windows machine is available in this environment.
 
+## Target-machine starting points
+
+- Local files only: `bootstrap.sh --source-dir` installed from a copied prefix directory in a clean environment with no token; every fetch is a local copy. Smoke import packaging 24.2 passes, Python 3.12.8.
+- Bucket only: the consumer files (`bootstrap.sh`, `bootstrap.ps1`, `runner.py`, this spec) are served from the bucket root, so a machine with nothing but network access downloads two files and runs the bootstrap. The anonymous bucket install above is the proof.
+- A Windows prefix now stands in the bucket at `core/windows-x86_64/py312` with its own pointer naming the Windows runtime manifest; its snapshot files are the same frozen artifacts (bundle, Windows runtime parts, uv.exe, wheelhouse, Windows lockfile).
+
 ## Not run
 
 - Windows install end to end: no Windows non-administrator user account is available in this environment. The Windows runtime and uv hashes are frozen and verified against upstream, and the Windows adapter, lockfile, and launcher forms are in the release config, but no Windows install is claimed.

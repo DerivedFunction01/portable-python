@@ -33,6 +33,52 @@ Under the source prefix:
 
 Nothing is written outside `<root>`. Global PATH is never modified.
 
+## Setup
+
+A target machine needs nothing installed in advance: no Python, no administrator rights. Pick one of the two starting points.
+
+### Start from the bucket (nothing on the machine but network access)
+
+The consumer files live in the bucket itself, so the bucket is the only thing to reach.
+
+Windows (PowerShell):
+
+```powershell
+Invoke-WebRequest https://huggingface.co/buckets/<ns>/<bucket>/resolve/consumer/bootstrap.ps1 -OutFile bootstrap.ps1
+Invoke-WebRequest https://huggingface.co/buckets/<ns>/<bucket>/resolve/consumer/runner.py -OutFile runner.py
+powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1 -Bucket hf://buckets/<ns>/<bucket>/core/windows-x86_64/py312 -Root $env:LOCALAPPDATA\portable-python -SmokeImport packaging
+```
+
+Linux, or Git Bash on Windows:
+
+```sh
+curl -LO https://huggingface.co/buckets/<ns>/<bucket>/resolve/consumer/bootstrap.sh
+curl -LO https://huggingface.co/buckets/<ns>/<bucket>/resolve/consumer/runner.py
+bash bootstrap.sh --bucket hf://buckets/<ns>/<bucket>/core/linux-x86_64/py312 --root ~/.local/portable-python --smoke-import packaging
+```
+
+Keep `bootstrap` and `runner.py` in the same folder; the bootstrap calls the runner next to it. The bootstrap downloads the runtime in parts, verifies every part hash and the full archive hash, extracts it, and finishes the install with the extracted Python. A private bucket also works: set `HF_TOKEN` in the environment first.
+
+### Start from local files (no network at all)
+
+Copy the published prefix directory (the folder holding `current.json` and the snapshot directory) to the machine by any means, and run the same bootstrap against it:
+
+```sh
+bash bootstrap.sh --source-dir /path/to/prefix --root ~/.local/portable-python --smoke-import packaging
+```
+
+```powershell
+.\bootstrap.ps1 -SourceDir D:\prefix -Root $env:LOCALAPPDATA\portable-python -SmokeImport packaging
+```
+
+Every fetch is a local copy; nothing reaches the network.
+
+A loose folder of tarballs and zips without the prefix layout is not an install source: with any Python present, `runner.py unpack` joins and extracts such a folder, but the install itself needs the prefix layout (`current.json`, the snapshot's `bundle.json`, lockfiles, and parts manifests).
+
+### After setup
+
+The install root holds `bin/run.sh` (or the instance under `instances\<bundle_id>\current` on Windows). Run `run.sh -c "import sys; print(sys.version)"` to confirm, and call that interpreter for everything after. Nothing is added to the global PATH. To remove an install, delete the install root.
+
 ## Commands
 
 No Python yet, Linux or Git Bash:
