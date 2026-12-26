@@ -1,10 +1,4 @@
-"""Remote adapters: hf_bucket and https_archive.
-
-Both are blocked unless network_policy.allow_internet is true, and then only
-for hosts in network_policy.allowed_hosts. Downloaded bytes must pass
-SHA-256 (when an expected hash is declared) and magic-byte checks: an HTML
-error page returned with a success status is rejected.
-"""
+"""Remote adapters: hf_bucket and https_archive."""
 from __future__ import annotations
 
 import os
@@ -18,7 +12,6 @@ MAGIC = {
     ".zip": b"PK\x03\x04", ".whl": b"PK\x03\x04",
 }
 
-
 def _guard_network(adapter, url):
     policy = adapter.bundle["network_policy"]
     if not policy.get("allow_internet"):
@@ -29,7 +22,6 @@ def _guard_network(adapter, url):
     if allowed and host not in allowed:
         raise AdapterError(f"adapter {adapter.id}: host {host!r} not in allowed_hosts")
     return policy
-
 
 def _check_magic(path):
     suffix = "".join(os.path.splitext(path)[1:]) or os.path.splitext(path)[1]
@@ -43,7 +35,6 @@ def _check_magic(path):
         raise AdapterError(f"{path}: downloaded content is HTML, not an archive")
     if not head.startswith(magic):
         raise AdapterError(f"{path}: magic bytes do not match extension {ext}")
-
 
 def download(adapter, url, dest_path):
     policy = _guard_network(adapter, url)
@@ -73,7 +64,6 @@ def download(adapter, url, dest_path):
     adapter.verify_integrity(dest_path)
     return dest_path
 
-
 def hf_bucket_file_url(uri, filename=None):
     """Map hf://buckets/<ns>/<name>/<path> to its public resolve URL."""
     if not uri.startswith("hf://buckets/"):
@@ -88,7 +78,6 @@ def hf_bucket_file_url(uri, filename=None):
         path = (path.rstrip("/") + "/" + filename) if path else filename
     return f"https://huggingface.co/buckets/{namespace}/{name}/resolve/{path}"
 
-
 @register
 class HfBucketAdapter(Adapter):
     type_name = "hf_bucket"
@@ -101,7 +90,6 @@ class HfBucketAdapter(Adapter):
             raise AdapterError(f"adapter {self.id}: hf_bucket fetch requires a filename")
         os.makedirs(dest_dir, exist_ok=True)
         return download(self, self.file_url(filename), os.path.join(dest_dir, filename))
-
 
 @register
 class HttpsArchiveAdapter(Adapter):

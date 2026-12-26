@@ -1,26 +1,17 @@
-"""Step 2: pluggable adapter registry.
-
-Adapters are registered by their config `type` string in REGISTRY. Adding a
-new adapter kind is one registration; adding a new source or destination of
-an existing kind is config only.
-"""
+"""Step 2: pluggable adapter registry."""
 from __future__ import annotations
 
 import hashlib
 import os
 
-
 class AdapterError(Exception):
     pass
 
-
 REGISTRY = {}
-
 
 def register(cls):
     REGISTRY[cls.type_name] = cls
     return cls
-
 
 def get_adapter(adapter_id, spec, bundle):
     try:
@@ -28,7 +19,6 @@ def get_adapter(adapter_id, spec, bundle):
     except KeyError:
         raise AdapterError(f"no adapter class registered for type {spec['type']!r}") from None
     return cls(adapter_id, spec, bundle)
-
 
 class Adapter:
     type_name = None
@@ -74,6 +64,4 @@ class Adapter:
     def __repr__(self):
         return f"<{type(self).__name__} {self.id}>"
 
-
-# Importing the implementation modules registers their classes.
 from . import local_io, remote_fetch  # noqa: E402,F401

@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""Publish a built snapshot prefix to a Hugging Face bucket.
-
-Uploads the consumer runner and spec at the bucket root, then syncs the
-prefix directory (current.json plus the immutable snapshot directory) to
-the bucket prefix. Publishing is one-way and additive: snapshot directories
-are never overwritten by this script, and current.json is synced last.
-
-Usage:
-  HF_TOKEN_FILE=~/workspace/.keys/hf-filing-catalog.token \
-  python3 scripts/publish_bucket.py --prefix-dir <dir> \
-      --bucket DerivedFunction1/portable-python --prefix core/linux-x86_64/py312
-"""
+"""Publish a built snapshot prefix to a Hugging Face bucket."""
 from __future__ import annotations
 
 import argparse
@@ -21,7 +10,6 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-
 def run(cmd, env):
     proc = subprocess.run(cmd, capture_output=True, text=True, env=env)
     if proc.returncode != 0:
@@ -29,7 +17,6 @@ def run(cmd, env):
         print(proc.stderr[-1000:], file=sys.stderr)
         raise SystemExit(f"command failed ({proc.returncode}): {' '.join(cmd[:4])} ...")
     return proc.stdout.strip()
-
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="publish_bucket")
@@ -45,10 +32,8 @@ def main(argv=None):
             env["HF_TOKEN"] = fh.read().strip()
     base = f"hf://buckets/{args.bucket}"
     run([args.hf, "buckets", "create", args.bucket, "--exist-ok"], env)
-    for name in ("runner.py", "CONSUMER-SPEC.md"):
+    for name in ("runner.py", "bootstrap.sh", "bootstrap.ps1", "CONSUMER-SPEC.md"):
         run([args.hf, "buckets", "cp", os.path.join(ROOT, "consumer", name), f"{base}/consumer/{name}"], env)
-    # Snapshot directory first, current.json last: a reader never sees a
-    # pointer to a snapshot whose bytes are not yet in the bucket.
     with open(os.path.join(args.prefix_dir, "current.json"), "r", encoding="utf-8") as fh:
         snapshot_id = json.load(fh)["snapshot_id"]
     run([args.hf, "buckets", "sync", os.path.join(args.prefix_dir, snapshot_id),
@@ -59,7 +44,6 @@ def main(argv=None):
     print(info)
     print(json.dumps({"published_snapshot": snapshot_id, "bucket": args.bucket, "prefix": args.prefix}))
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

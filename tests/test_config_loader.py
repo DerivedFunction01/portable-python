@@ -10,11 +10,9 @@ from core import config_loader  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 
-
 def example():
     with open(os.path.join(ROOT, "bundle.example.json"), encoding="utf-8") as fh:
         return json.load(fh)
-
 
 def load_data(data):
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
@@ -24,7 +22,6 @@ def load_data(data):
         return config_loader.load_config(path)
     finally:
         os.remove(path)
-
 
 class TestConfigLoader(unittest.TestCase):
     def test_example_loads(self):
@@ -80,7 +77,6 @@ class TestConfigLoader(unittest.TestCase):
         bundle = config_loader.load_config(os.path.join(ROOT, "bundle.example.json"))
         with self.assertRaises(config_loader.ConfigError):
             config_loader.preflight(bundle, "/usr/local/portable-python")
-
 
 if __name__ == "__main__":
     unittest.main()

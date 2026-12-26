@@ -11,10 +11,8 @@ from core import config_loader  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 
-
 def bundle():
     return config_loader.load_config(os.path.join(ROOT, "bundle.example.json"))
-
 
 def make_instance(root, b, snapshot_id, files=("a.txt",)):
     inst = bootstrap.instance_dir(root, b, snapshot_id)
@@ -23,7 +21,6 @@ def make_instance(root, b, snapshot_id, files=("a.txt",)):
         with open(os.path.join(inst, name), "w") as fh:
             fh.write(f"content of {name} in {snapshot_id}")
     return inst
-
 
 class TestBootstrapLifecycle(unittest.TestCase):
     def setUp(self):
@@ -113,7 +110,6 @@ class TestBootstrapLifecycle(unittest.TestCase):
         with self.assertRaises(bootstrap.BootstrapError):
             bootstrap.acquire_lock(self.root, self.b, snapshot_id)
         os.remove(lock_path)
-
 
 if __name__ == "__main__":
     unittest.main()

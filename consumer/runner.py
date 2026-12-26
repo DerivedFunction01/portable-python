@@ -1,22 +1,5 @@
 #!/usr/bin/env python3
-"""Portable Python consumer runner. Single file, standard library only.
-
-A consumer copies just this file to the target computer and runs it. It
-pulls a published bundle snapshot either from a public Hugging Face bucket
-(anonymous read, or HF_TOKEN when set) or from a local directory holding
-the snapshot's tarballs and zips, then installs it as a user-level
-instance: no administrator rights, no global PATH changes.
-
-Commands:
-  install   Pull and install the active snapshot.
-            --bucket hf://buckets/<ns>/<name>/<profile>/<os>-<arch>/py<ver>
-            --source-dir <snapshot-or-pointer directory>
-            --root <install root> [--platform linux-x86_64] [--smoke-import pkg]
-  unpack    Join any partitioned archives in a directory and safely
-            extract every tarball and zip found there.
-            --source-dir <dir> --out <dir>
-  status    Print the active instance recorded under --root.
-"""
+"""Consumer runner: installs a bundle from a bucket or a local directory. Single file, stdlib only."""
 from __future__ import annotations
 
 import argparse
@@ -34,10 +17,8 @@ import zipfile
 MANIFEST_SUFFIX = ".parts.json"
 ACCEPTED_MANIFEST_VERSIONS = ("1.0.0", "1.2.0")
 
-
 class RunnerError(Exception):
     pass
-
 
 def sha256_file(path):
     digest = hashlib.sha256()
@@ -46,15 +27,11 @@ def sha256_file(path):
             digest.update(block)
     return digest.hexdigest()
 
-
 def detect_platform():
     machine = platform_mod.machine().lower()
     arch = {"x86_64": "x86_64", "amd64": "x86_64", "aarch64": "aarch64", "arm64": "arm64"}.get(machine, machine)
     os_name = "windows" if platform_mod.system().lower().startswith("win") else "linux"
     return f"{os_name}-{arch}"
-
-
-# ---------- sources ----------
 
 class LocalSource:
     def __init__(self, root):
@@ -79,7 +56,6 @@ class LocalSource:
             for f in files:
                 out.append(os.path.relpath(os.path.join(dirpath, f), self.root).replace(os.sep, "/"))
         return sorted(out)
-
 
 class HfBucketSource:
     """Public bucket read over HTTPS. Listing uses the bucket tree API;
@@ -133,9 +109,6 @@ class HfBucketSource:
                 out.append(p[len(self.prefix) + 1:] if self.prefix and p.startswith(self.prefix + "/") else p)
         return sorted(out)
 
-
-# ---------- partitioned archives ----------
-
 def join_parts(source, manifest_rel, work_dir):
     manifest = source.read_json(manifest_rel)
     if manifest.get("schema_version") not in ACCEPTED_MANIFEST_VERSIONS:
@@ -170,7 +143,6 @@ def join_parts(source, manifest_rel, work_dir):
         raise
     return out
 
-
 def materialize(source, artifact_rel, expected_sha256, work_dir):
     """Fetch an artifact, joining it first when a parts manifest stands
     beside it, and verify its SHA-256 against the bundle config."""
@@ -183,12 +155,7 @@ def materialize(source, artifact_rel, expected_sha256, work_dir):
         raise RunnerError(f"SHA-256 mismatch for {artifact_rel}")
     return out
 
-
-# ---------- safe extraction ----------
-
 def _check_members(names):
-    # Case-folded duplicates endanger only case-insensitive filesystems;
-    # genuine upstream archives carry case-differing members (terminfo).
     case_fold_check = os.name == "nt"
     seen = {}
     for name in names:
@@ -200,7 +167,6 @@ def _check_members(names):
             if folded in seen and seen[folded] != norm:
                 raise RunnerError(f"case-folded duplicate archive member: {name!r}")
             seen[folded] = norm
-
 
 def safe_extract(archive, dest):
     os.makedirs(dest, exist_ok=True)
@@ -229,15 +195,81 @@ def safe_extract(archive, dest):
         os.rmdir(inner)
     return dest
 
-
-# ---------- install ----------
-
 def find_python(inst_dir):
     for dirpath, _dirs, files in os.walk(inst_dir):
         for name in files:
             if name in ("python3", "python", "python.exe"):
                 return os.path.join(dirpath, name)
     return None
+
+def finish_install(source, bundle, platform_name, root, staging_inst, snapshot_id, work,
+                   smoke_import=None, use_pip_fallback=False):
+    snap = snapshot_id
+    uv_t = bundle["uv"]["targets"][platform_name]
+    inst = os.path.join(root, "instances", bundle["bundle_id"], snapshot_id)
+    uv_adapter = bundle["adapters"][uv_t["source_adapter"]]
+    uv_path = source.fetch(f"{snap}/{uv_adapter['path']}", os.path.join(staging_inst, "bin", uv_t["binary_name"]))
+    if sha256_file(uv_path) != uv_t["sha256"]:
+        raise RunnerError("uv binary SHA-256 mismatch")
+    if os.name != "nt":
+        os.chmod(uv_path, 0o755)
+    wheel_adapter = bundle["adapters"][bundle["pip_fallback"]["wheel_adapter"]]
+    wheelhouse_zip = materialize(source, f"{snap}/{wheel_adapter['path']}",
+                                  wheel_adapter.get("integrity", {}).get("expected_sha256"), work)
+    wheelhouse = os.path.join(staging_inst, "cache", "wheelhouse")
+    safe_extract(wheelhouse_zip, wheelhouse)
+    lock_rel = bundle["lockfiles"]["per_platform"][platform_name]["path"]
+    lockfile = source.fetch(f"{snap}/{lock_rel}", os.path.join(work, os.path.basename(lock_rel)))
+    if sha256_file(lockfile) != bundle["lockfiles"]["per_platform"][platform_name]["sha256"]:
+        raise RunnerError("lockfile SHA-256 mismatch")
+    python_exe = find_python(staging_inst)
+    if not python_exe:
+        raise RunnerError("runtime extraction produced no python executable")
+    if os.name != "nt":
+        os.chmod(python_exe, 0o755)
+    subprocess.run([python_exe, "-m", "ensurepip", "--upgrade"], capture_output=True, text=True)
+    if use_pip_fallback:
+        proc = subprocess.run([python_exe, "-m", "pip", "install", "--no-index",
+                               "--find-links", wheelhouse, "--require-hashes", "-r", lockfile],
+                              capture_output=True, text=True)
+        runner_used = "pip-fallback"
+    else:
+        proc = subprocess.run([uv_path, "pip", "install", "--offline", "--require-hashes",
+                               "--no-index", "--find-links", wheelhouse, "-r", lockfile,
+                               "--python", python_exe, "--system", "--break-system-packages",
+                               "--cache-dir", os.path.join(staging_inst, "cache", "uv")],
+                              capture_output=True, text=True)
+        runner_used = "uv"
+    if proc.returncode != 0:
+        raise RunnerError(f"{runner_used} install failed: {proc.stderr.strip()[-600:]}")
+    smoke_code = "import sys; print(sys.version)"
+    if smoke_import:
+        smoke_code = f"import {smoke_import}; print({smoke_import}.__version__ if hasattr({smoke_import}, '__version__') else 'ok')"
+    smoke = subprocess.run([python_exe, "-c", smoke_code], capture_output=True, text=True)
+    if smoke.returncode != 0:
+        raise RunnerError(f"smoke check failed: {smoke.stderr[-400:]}")
+    if os.path.exists(inst):
+        shutil.rmtree(inst)
+    os.makedirs(os.path.dirname(inst), exist_ok=True)
+    os.replace(staging_inst, inst)
+    pointer_path = os.path.join(root, "instances", bundle["bundle_id"], "current")
+    if os.path.lexists(pointer_path):
+        os.remove(pointer_path) if not os.path.isdir(pointer_path) else shutil.rmtree(pointer_path)
+    try:
+        os.symlink(inst, pointer_path)
+    except OSError:
+        with open(pointer_path + ".txt", "w", encoding="utf-8") as fh:
+            fh.write(inst)
+    os.makedirs(os.path.join(root, "bin"), exist_ok=True)
+    with open(os.path.join(root, "bin", "run.sh"), "w", encoding="utf-8") as fh:
+        fh.write('#!/bin/sh\nexec "$(find "' + inst + '/runtime" -name python3 | head -1)" "$@"\n')
+    os.chmod(os.path.join(root, "bin", "run.sh"), 0o755)
+    state = {"active": snapshot_id, "platform": platform_name, "runner": runner_used,
+             "instance": inst, "smoke": smoke.stdout.strip()}
+    with open(os.path.join(root, "instances", bundle["bundle_id"], ".install-state.json"), "w", encoding="utf-8") as fh:
+        json.dump(state, fh, indent=2)
+    print(json.dumps(state, indent=2))
+    return 0
 
 
 def cmd_install(args):
@@ -274,67 +306,36 @@ def cmd_install(args):
             shutil.rmtree(staging_inst)
         runtime_dest = os.path.join(staging_inst, runtime["unpack_subdir"])
         safe_extract(runtime_archive, runtime_dest)
-        uv_adapter = bundle["adapters"][uv_t["source_adapter"]]
-        uv_path = source.fetch(f"{snap}/{uv_adapter['path']}", os.path.join(staging_inst, "bin", uv_t["binary_name"]))
-        if sha256_file(uv_path) != uv_t["sha256"]:
-            raise RunnerError("uv binary SHA-256 mismatch")
-        if os.name != "nt":
-            os.chmod(uv_path, 0o755)
-        wheel_adapter = bundle["adapters"][bundle["pip_fallback"]["wheel_adapter"]]
-        wheelhouse_zip = materialize(source, f"{snap}/{wheel_adapter['path']}",
-                                      wheel_adapter.get("integrity", {}).get("expected_sha256"), work)
-        wheelhouse = os.path.join(staging_inst, "cache", "wheelhouse")
-        safe_extract(wheelhouse_zip, wheelhouse)
-        lock_rel = bundle["lockfiles"]["per_platform"][platform_name]["path"]
-        lockfile = source.fetch(f"{snap}/{lock_rel}", os.path.join(work, os.path.basename(lock_rel)))
-        if sha256_file(lockfile) != bundle["lockfiles"]["per_platform"][platform_name]["sha256"]:
-            raise RunnerError("lockfile SHA-256 mismatch")
-        python_exe = find_python(staging_inst)
-        if not python_exe:
-            raise RunnerError("runtime extraction produced no python executable")
-        if os.name != "nt":
-            os.chmod(python_exe, 0o755)
-        subprocess.run([python_exe, "-m", "ensurepip", "--upgrade"], capture_output=True, text=True)
-        if args.use_pip_fallback:
-            proc = subprocess.run([python_exe, "-m", "pip", "install", "--no-index",
-                                   "--find-links", wheelhouse, "--require-hashes", "-r", lockfile],
-                                  capture_output=True, text=True)
-            runner_used = "pip-fallback"
-        else:
-            proc = subprocess.run([uv_path, "pip", "install", "--offline", "--require-hashes",
-                                   "--no-index", "--find-links", wheelhouse, "-r", lockfile,
-                                   "--python", python_exe, "--system", "--break-system-packages",
-                                   "--cache-dir", os.path.join(staging_inst, "cache", "uv")],
-                                  capture_output=True, text=True)
-            runner_used = "uv"
-        if proc.returncode != 0:
-            raise RunnerError(f"{runner_used} install failed: {proc.stderr.strip()[-600:]}")
-        smoke_code = "import sys; print(sys.version)"
-        if args.smoke_import:
-            smoke_code = f"import {args.smoke_import}; print({args.smoke_import}.__version__ if hasattr({args.smoke_import}, '__version__') else 'ok')"
-        smoke = subprocess.run([python_exe, "-c", smoke_code], capture_output=True, text=True)
-        if smoke.returncode != 0:
-            raise RunnerError(f"smoke check failed: {smoke.stderr[-400:]}")
-        if os.path.exists(inst):
-            shutil.rmtree(inst)
-        os.makedirs(os.path.dirname(inst), exist_ok=True)
-        os.replace(staging_inst, inst)
-        pointer_path = os.path.join(root, "instances", bundle["bundle_id"], "current")
-        if os.path.lexists(pointer_path):
-            os.remove(pointer_path) if not os.path.isdir(pointer_path) else shutil.rmtree(pointer_path)
-        try:
-            os.symlink(inst, pointer_path)
-        except OSError:
-            with open(pointer_path + ".txt", "w", encoding="utf-8") as fh:
-                fh.write(inst)
-        os.makedirs(os.path.join(root, "bin"), exist_ok=True)
-        with open(os.path.join(root, "bin", "run.sh"), "w", encoding="utf-8") as fh:
-            fh.write('#!/bin/sh\nexec "$(find "' + inst + '/runtime" -name python3 | head -1)" "$@"\n')
-        os.chmod(os.path.join(root, "bin", "run.sh"), 0o755)
-        state = {"active": snapshot_id, "platform": platform_name, "runner": runner_used,
-                 "instance": inst, "smoke": smoke.stdout.strip()}
-        with open(os.path.join(root, "instances", bundle["bundle_id"], ".install-state.json"), "w", encoding="utf-8") as fh:
-            json.dump(state, fh, indent=2)
+        state = finish_install(source, bundle, platform_name, root, staging_inst, snapshot_id, work,
+                               smoke_import=args.smoke_import, use_pip_fallback=args.use_pip_fallback)
+        print(json.dumps(state, indent=2))
+        return 0
+    finally:
+        if os.path.exists(work):
+            shutil.rmtree(work, ignore_errors=True)
+
+def cmd_finalize(args):
+    platform_name = args.platform or detect_platform()
+    if args.bucket:
+        source = HfBucketSource(args.bucket)
+    elif args.source_dir:
+        source = LocalSource(args.source_dir)
+    else:
+        raise RunnerError("one of --bucket or --source-dir is required")
+    pointer = source.read_json("current.json")
+    snapshot_id = pointer["snapshot_id"]
+    bundle = source.read_json(f"{snapshot_id}/bundle.json")
+    if bundle["snapshot_id"] != snapshot_id:
+        raise RunnerError("pointer and bundle snapshot_id disagree")
+    root = os.path.abspath(os.path.expanduser(args.root))
+    work = os.path.join(root, "_staging", snapshot_id)
+    if os.path.exists(work):
+        shutil.rmtree(work)
+    os.makedirs(work)
+    try:
+        state = finish_install(source, bundle, platform_name, root, os.path.abspath(args.staging),
+                               snapshot_id, work, smoke_import=args.smoke_import,
+                               use_pip_fallback=args.use_pip_fallback)
         print(json.dumps(state, indent=2))
         return 0
     finally:
@@ -362,7 +363,6 @@ def cmd_unpack(args):
     print(json.dumps({"extracted": extracted}, indent=2))
     return 0
 
-
 def cmd_status(args):
     root = os.path.abspath(os.path.expanduser(args.root))
     found = []
@@ -373,7 +373,6 @@ def cmd_status(args):
                 found.append(json.load(fh))
     print(json.dumps(found, indent=2))
     return 0
-
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="runner")
@@ -387,6 +386,15 @@ def main(argv=None):
     p.add_argument("--use-pip-fallback", action="store_true")
     p.add_argument("--force", action="store_true")
     p.set_defaults(fn=cmd_install)
+    p = sub.add_parser("finalize")
+    p.add_argument("--bucket")
+    p.add_argument("--source-dir")
+    p.add_argument("--root", required=True)
+    p.add_argument("--staging", required=True)
+    p.add_argument("--platform", default=None)
+    p.add_argument("--smoke-import", default=None)
+    p.add_argument("--use-pip-fallback", action="store_true")
+    p.set_defaults(fn=cmd_finalize)
     p = sub.add_parser("unpack")
     p.add_argument("--source-dir", required=True)
     p.add_argument("--out", required=True)
@@ -400,7 +408,6 @@ def main(argv=None):
     except RunnerError as exc:
         print(f"runner failed: {exc}", file=sys.stderr)
         return 1
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

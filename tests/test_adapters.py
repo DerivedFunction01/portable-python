@@ -16,10 +16,8 @@ from core.adapters.local_io import safe_extract_tar, safe_extract_zip  # noqa: E
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 
-
 def bundle():
     return config_loader.load_config(os.path.join(ROOT, "bundle.example.json"))
-
 
 class TestAdapters(unittest.TestCase):
     def test_traversal_zip_rejected(self):
@@ -115,7 +113,6 @@ class TestAdapters(unittest.TestCase):
             adapter.extract(out, td)
             with open(os.path.join(out, "pkg", "hello.txt")) as fh:
                 self.assertEqual(fh.read(), "hello portable")
-
 
 if __name__ == "__main__":
     unittest.main()

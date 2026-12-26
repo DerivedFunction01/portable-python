@@ -1,15 +1,4 @@
-"""Step 3: offline cache, wheelhouse, and hash-pinned lockfile engine.
-
-Lockfiles use the pip requirements format with per-package hashes:
-
-    name==version \
-        --hash=sha256:<hex>
-
-Installs run offline only: uv with --offline --frozen --require-hashes
-against the configured cache, or the pip fallback with --no-index
---find-links=<wheelhouse> --require-hashes. A hash mismatch aborts before
-anything is installed.
-"""
+"""Step 3: offline cache, wheelhouse, and hash-pinned lockfile engine."""
 from __future__ import annotations
 
 import hashlib
@@ -22,10 +11,8 @@ import zipfile
 _REQ = re.compile(r"^([A-Za-z0-9_.-]+)==([A-Za-z0-9_.+!-]+)\s*(?:\\?\s*--hash=sha256:([0-9a-f]{64}))?")
 _WHEEL_TAG = re.compile(r"^(?P<dist>.+?)-(?P<ver>[^-]+)-(?P<py>[^-]+)-(?P<abi>[^-]+)-(?P<plat>.+)\.whl$")
 
-
 class InstallError(Exception):
     pass
-
 
 def parse_lockfile(path):
     entries = []
@@ -51,7 +38,6 @@ def parse_lockfile(path):
             raise InstallError(f"lockfile entry {e['name']}=={e['version']} carries no hash pin")
     return entries
 
-
 def sha256_file(path):
     digest = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -59,10 +45,8 @@ def sha256_file(path):
             digest.update(block)
     return digest.hexdigest()
 
-
 def _norm(name):
     return re.sub(r"[-_.]+", "-", name).lower()
-
 
 def verify_wheelhouse(wheelhouse_dir, entries, py_tag=None):
     """Every locked package must have a wheel in the wheelhouse whose hash
@@ -96,7 +80,6 @@ def verify_wheelhouse(wheelhouse_dir, entries, py_tag=None):
         resolved[_norm(e["name"])] = match
     return resolved
 
-
 def cache_report(cache_dir, cap_mb):
     total = 0
     for root, _dirs, files in os.walk(cache_dir):
@@ -104,7 +87,6 @@ def cache_report(cache_dir, cap_mb):
             total += os.path.getsize(os.path.join(root, f))
     return {"cache_bytes": total, "cap_bytes": cap_mb * 1024 * 1024,
             "over_cap": total > cap_mb * 1024 * 1024}
-
 
 def referenced_wheels(state_files):
     """Union of wheel filenames referenced by the given install-state files,
@@ -119,7 +101,6 @@ def referenced_wheels(state_files):
                 keep.update(inst.get("wheels", []))
     return keep
 
-
 def prune_unreferenced(wheelhouse_dir, keep_names):
     removed = []
     if not os.path.isdir(wheelhouse_dir):
@@ -129,7 +110,6 @@ def prune_unreferenced(wheelhouse_dir, keep_names):
             os.remove(os.path.join(wheelhouse_dir, name))
             removed.append(name)
     return removed
-
 
 def install(python_exe, lockfile_path, wheelhouse_dir, uv_exe=None, cache_dir=None,
             target_dir=None, use_fallback=False):
@@ -142,8 +122,6 @@ def install(python_exe, lockfile_path, wheelhouse_dir, uv_exe=None, cache_dir=No
     entries = parse_lockfile(lockfile_path)
     verify_wheelhouse(wheelhouse_dir, entries)
     if uv_exe and not use_fallback:
-        # uv's pip interface has no --frozen flag; frozen semantics are
-        # carried by the exact-pinned, hash-checked requirements file.
         cmd = [uv_exe, "pip", "install", "--offline", "--require-hashes",
                "--no-index", "--find-links", wheelhouse_dir, "-r", lockfile_path]
         if cache_dir:
@@ -162,7 +140,6 @@ def install(python_exe, lockfile_path, wheelhouse_dir, uv_exe=None, cache_dir=No
     if proc.returncode != 0:
         raise InstallError(f"pip fallback install failed: {proc.stderr.strip()[-800:]}")
     return "pip-fallback"
-
 
 def ensure_pip(python_exe):
     proc = subprocess.run([python_exe, "-m", "pip", "--version"], capture_output=True, text=True)

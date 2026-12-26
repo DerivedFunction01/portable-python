@@ -1,6 +1,9 @@
 # Consumer Spec
 
-What a consumer needs to install a Portable Python bundle on a target computer: this spec and one script, `runner.py`. The runner is a single standard-library-only Python 3 file (any Python 3.8 or newer already on the machine, or any other Portable Python instance). No other files, packages, or administrator rights are required.
+What a consumer needs on a target computer: this spec and the consumer folder. No Python is required in advance, and no administrator rights.
+
+- With no Python at all, start from the shell bootstrap for the operating system: `bootstrap.sh` (bash, for Linux or Git Bash on Windows) or `bootstrap.ps1` (PowerShell on Windows). Each uses only tools the OS already ships (curl, tar, and a SHA-256 tool; curl.exe and tar.exe on Windows) to fetch, verify, join, and extract the runtime, then hands off to the extracted portable Python for the rest of the install.
+- With any Python 3.8 or newer already present, `runner.py` alone does the whole install: it is a single standard-library-only file.
 
 ## Sources
 
@@ -13,7 +16,7 @@ The runner installs from exactly two source kinds.
 
 Under the source prefix:
 
-- `current.json` is the only mutable file. It names `snapshot_id`, `bundle_id`, and `platform`.
+- `current.json` is the only mutable file. It names `snapshot_id`, `bundle_id`, `platform`, and `runtime_manifest`, the parts manifest of the runtime archive, which is all the shell bootstrap needs to find and join the runtime.
 - `<snapshot_id>/` is immutable once published and holds `bundle.json` (the release config with real SHA-256 hashes), the runtime archive, the uv binary, the wheelhouse zip, and the per-platform lockfile. Large artifacts are partitioned: `<name>.part0001` and onward, with a `<name>.parts.json` manifest carrying part and full SHA-256 hashes.
 
 ## Install contract
@@ -31,6 +34,20 @@ Under the source prefix:
 Nothing is written outside `<root>`. Global PATH is never modified.
 
 ## Commands
+
+No Python yet, Linux or Git Bash:
+
+```sh
+bash bootstrap.sh --bucket hf://buckets/<ns>/<bucket>/core/linux-x86_64/py312 --root ~/.local/portable-python --smoke-import packaging
+```
+
+No Python yet, Windows PowerShell:
+
+```powershell
+.\bootstrap.ps1 -Bucket hf://buckets/<ns>/<bucket>/core/windows-x86_64/py312 -Root $env:LOCALAPPDATA\portable-python -SmokeImport packaging
+```
+
+With Python already present:
 
 ```sh
 python3 runner.py install --bucket hf://buckets/<ns>/<bucket>/core/linux-x86_64/py312 --root ~/.local/portable-python --smoke-import packaging

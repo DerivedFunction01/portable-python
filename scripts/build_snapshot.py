@@ -1,20 +1,5 @@
 #!/usr/bin/env python3
-"""Build a real Portable Python snapshot with frozen artifact hashes.
-
-Downloads the pinned upstream artifacts once (Astral python-build-standalone
-runtimes, uv binaries, the pip fallback wheel, and the demo wheel set),
-hashes the actual bytes, builds the wheelhouse zip and per-platform
-lockfiles, partitions the large artifacts with archive_parts, and writes:
-
-  <out>/<snapshot_id>/bundle.json     release config, real hashes, no placeholders
-  <out>/<snapshot_id>/artifacts/...   partitioned runtime archives
-  <out>/<snapshot_id>/bin/...         uv binaries
-  <out>/<snapshot_id>/cache/...       partitioned wheelhouse zip
-  <out>/<snapshot_id>/locks/...       hash-pinned lockfiles
-  <out>/current.json                  pointer to the snapshot
-
-Usage: python3 scripts/build_snapshot.py --out <prefix-dir> [--chunk-size 8388608]
-"""
+"""Build a snapshot with frozen artifact hashes from the pinned upstream artifacts."""
 from __future__ import annotations
 
 import argparse
@@ -50,14 +35,12 @@ URLS = {
 RUNTIME_LINUX_NAME = f"cpython-{PY_VERSION}+{RELEASE_TAG}-x86_64-unknown-linux-gnu-install_only.tar.gz"
 RUNTIME_WINDOWS_NAME = f"cpython-{PY_VERSION}+{RELEASE_TAG}-x86_64-pc-windows-msvc-install_only.tar.gz"
 
-
 def sha256_file(path):
     digest = hashlib.sha256()
     with open(path, "rb") as fh:
         for block in iter(lambda: fh.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
-
 
 def download(url, dest):
     if os.path.exists(dest) and os.path.getsize(dest) > 0:
@@ -70,7 +53,6 @@ def download(url, dest):
     os.replace(tmp, dest)
     return dest
 
-
 def partition(archive_path, out_dir, chunk_size):
     os.makedirs(out_dir, exist_ok=True)
     dest = os.path.join(out_dir, os.path.basename(archive_path))
@@ -78,7 +60,6 @@ def partition(archive_path, out_dir, chunk_size):
     result = archive_parts.split_archive(dest, out_dir, chunk_size=chunk_size)
     os.remove(dest)
     return result["manifest"]
-
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="build_snapshot")
@@ -101,7 +82,6 @@ def main(argv=None):
     os.makedirs(os.path.join(snap, "cache"))
     os.makedirs(os.path.join(snap, "locks"))
 
-    # Upstream artifacts, hashed from the actual bytes.
     runtime_linux = download(URLS["runtime_linux"], os.path.join(downloads, RUNTIME_LINUX_NAME))
     runtime_windows = download(URLS["runtime_windows"], os.path.join(downloads, RUNTIME_WINDOWS_NAME))
     uv_linux_tar = download(URLS["uv_linux"], os.path.join(downloads, "uv-linux.tar.gz"))
@@ -123,7 +103,6 @@ def main(argv=None):
                 os.makedirs(os.path.dirname(uv_windows_bin), exist_ok=True)
                 shutil.copy2(os.path.join(dirpath, "uv.exe"), uv_windows_bin)
 
-    # Wheelhouse: demo packages plus the pip fallback wheel, from PyPI.
     wheel_src = os.path.join(work, "wheels")
     os.makedirs(wheel_src, exist_ok=True)
     wanted = DEMO_PACKAGES + [f"pip=={PIP_VERSION}"]
@@ -151,7 +130,6 @@ def main(argv=None):
         for name in wheels:
             zf.write(os.path.join(wheel_src, name), name)
 
-    # Place and partition the artifacts inside the snapshot.
     shutil.copy2(uv_linux_bin, os.path.join(snap, "bin", "linux-x86_64", "uv"))
     shutil.copy2(uv_windows_bin, os.path.join(snap, "bin", "windows-x86_64", "uv.exe"))
     partition(runtime_linux, os.path.join(snap, "artifacts"), args.chunk_size)
@@ -178,8 +156,6 @@ def main(argv=None):
     for plat in ("linux-x86_64", "windows-x86_64"):
         bundle["lockfiles"]["per_platform"][plat]["sha256"] = lock_hashes[plat]
     bundle["adapters"]["runtime_linux_tarball"]["integrity"]["expected_sha256"] = hashes["runtime_linux"]
-    # The pinned 20250106 Windows asset is a tar.gz, not the zip the starter
-    # example anticipated; the release config corrects the adapter in place.
     win_adapter = bundle["adapters"]["runtime_windows_zip"]
     win_adapter["type"] = "local_tarball"
     win_adapter["path"] = f"artifacts/{RUNTIME_WINDOWS_NAME}"
@@ -194,12 +170,13 @@ def main(argv=None):
     with open(os.path.join(snap, "bundle.json"), "w", encoding="utf-8") as fh:
         json.dump(bundle, fh, indent=2)
     pointer = {"snapshot_id": snapshot_id, "bundle_id": bundle["bundle_id"],
-               "platform": "linux-x86_64", "schema_version": bundle["schema_version"]}
+               "platform": "linux-x86_64", "schema_version": bundle["schema_version"],
+               "runtime_artifact": f"{snapshot_id}/artifacts/{RUNTIME_LINUX_NAME}",
+               "runtime_manifest": f"{snapshot_id}/artifacts/{RUNTIME_LINUX_NAME}.parts.json"}
     with open(os.path.join(out, "current.json"), "w", encoding="utf-8") as fh:
         json.dump(pointer, fh, indent=2)
     print(json.dumps({"snapshot_id": snapshot_id, "snapshot_dir": snap, "hashes": hashes}, indent=2))
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

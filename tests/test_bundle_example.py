@@ -13,10 +13,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
-
 def load(name):
     return json.loads((ROOT / name).read_text(encoding="utf-8"))
-
 
 class TestBundleExample(unittest.TestCase):
     @classmethod
@@ -65,7 +63,6 @@ class TestBundleExample(unittest.TestCase):
         self.assertIs(np_["offline_default"], True)
         self.assertIs(self.example["lifecycle"]["immutable_snapshots"], True)
         self.assertIs(self.example["install_policy"]["mutate_global_path"], False)
-
 
 if __name__ == "__main__":
     unittest.main()

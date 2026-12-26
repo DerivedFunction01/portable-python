@@ -1,19 +1,5 @@
 #!/usr/bin/env python3
-"""archive_parts.py — Stdlib-only partitioned archive splitter, joiner, and verifier.
-
-Supports:
-  - split:      Partition an archive into fixed-size or self-tuned ('auto') chunks
-                (<name>.part0001...) and write a JSON manifest (<name>.parts.json)
-                with part and full SHA-256.
-  - join:       Check free disk headroom, verify every part hash, stream-reassemble
-                atomically into a temp file, verify full-archive SHA-256, and promote
-                via os.replace (rollback on error).
-  - verify:     Verify every part exists and matches recorded size and SHA-256, and
-                optionally verify an assembled archive against the manifest.
-  - --self-test Run automated tests covering round-trip, tampered part, missing part,
-                full-archive hash mismatch rollback, insufficient-disk pre-flight,
-                and auto-tuning chunk size behavior.
-"""
+"""Partitioned archive splitter, joiner, and verifier. Stdlib only."""
 
 from __future__ import annotations
 
@@ -37,7 +23,6 @@ DEFAULT_MAX_PARTS = 500
 IO_BLOCK_SIZE = 1024 * 1024  # 1 MiB
 MANIFEST_SUFFIX = ".parts.json"
 
-
 def _sha256_file(path: str) -> Tuple[str, int]:
     """Compute SHA-256 hex digest and total byte count of a file."""
     digest = hashlib.sha256()
@@ -51,10 +36,8 @@ def _sha256_file(path: str) -> Tuple[str, int]:
             total += len(block)
     return digest.hexdigest(), total
 
-
 def _part_name(archive_name: str, index: int, width: int = 4) -> str:
     return f"{archive_name}.part{index:0{width}d}"
-
 
 def _check_free_space(target_dir: str, required_bytes: int) -> None:
     """Abort before writing if target filesystem lacks required free space."""
@@ -64,7 +47,6 @@ def _check_free_space(target_dir: str, required_bytes: int) -> None:
         raise OSError(
             f"INSUFFICIENT_DISK_SPACE: dir={target_dir} free={usage.free} required={required_bytes}"
         )
-
 
 def select_chunk_size(
     full_size_bytes: int,
@@ -122,7 +104,6 @@ def select_chunk_size(
 
     return target, "auto"
 
-
 def _write_json_atomic(path: str, payload: Dict) -> None:
     parent = os.path.dirname(os.path.abspath(path)) or "."
     os.makedirs(parent, exist_ok=True)
@@ -136,7 +117,6 @@ def _write_json_atomic(path: str, payload: Dict) -> None:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
         raise
-
 
 def _load_manifest(manifest_path: str) -> Dict:
     with open(manifest_path, "r", encoding="utf-8") as fh:
@@ -160,7 +140,6 @@ def _load_manifest(manifest_path: str) -> Dict:
             f"Manifest part_count ({data['part_count']}) != len(parts) ({len(data['parts'])})"
         )
     return data
-
 
 def split_archive(
     input_path: str,
@@ -258,7 +237,6 @@ def split_archive(
     _write_json_atomic(manifest_path, manifest)
     return {"manifest_path": manifest_path, "manifest": manifest}
 
-
 def verify_parts(
     manifest_path: str,
     parts_dir: Optional[str] = None,
@@ -306,7 +284,6 @@ def verify_parts(
                 )
 
     return (len(errors) == 0, errors)
-
 
 def join_parts(
     manifest_path: str,
@@ -366,14 +343,12 @@ def join_parts(
         "part_count": manifest["part_count"],
     }
 
-
 def _leftover_tmp_files(directory: str) -> List[str]:
     return [
         f
         for f in os.listdir(directory)
         if f.startswith(".join_tmp_") or f.startswith(".part_tmp_") or f.startswith(".manifest_tmp_")
     ]
-
 
 def run_self_test() -> int:
     """Execute stdlib self-tests covering round-trip, tamper, missing, full-hash, disk pre-flight, and auto-tuning."""
@@ -516,7 +491,6 @@ def run_self_test() -> int:
         else:
             print(f"FAIL [5/{total}] insufficient_disk_preflight_aborted msg={j5_msg}")
 
-        # Test 6: Auto-tuning behavior (default 50 MiB, adapter cap, max_parts bump, conflict error)
         c_def, m_def = select_chunk_size(200 * 1024 * 1024, "auto")
         c_cap, m_cap = select_chunk_size(200 * 1024 * 1024, "auto", adapter_limit_bytes=20 * 1024 * 1024)
         c_bump, _ = select_chunk_size(500 * 1024 * 1024, "auto", max_parts=5)
@@ -545,7 +519,6 @@ def run_self_test() -> int:
 
     print(f"SELF-TEST SUMMARY: {passed}/{total} PASSED")
     return 0 if passed == total else 1
-
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -580,7 +553,6 @@ def build_parser() -> argparse.ArgumentParser:
     p_verify.add_argument("--archive", default=None, help="Optional reassembled archive to verify.")
 
     return parser
-
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
@@ -636,7 +608,6 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     parser.print_help()
     return 2
-
 
 if __name__ == "__main__":
     sys.exit(main())

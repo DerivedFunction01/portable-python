@@ -1,17 +1,5 @@
 #!/usr/bin/env python3
-"""Step 4: user-level bootstrap entrypoint and local instance lifecycle.
-
-Orchestrates: config load and pre-flight, adapter resolution, partitioned
-join and verify, runtime and uv placement, lockfile install (uv primary,
-pip fallback), smoke import check, and atomic activation of the instance
-pointer. Also carries install-state, drift detection, replace, rollback,
-uninstall, and stale-lock recovery per install_policy.
-
-Usage:
-  python3 bootstrap.py --config bundle.json --root <dir> [--platform linux-x86_64] [--dry-run]
-  python3 bootstrap.py --config bundle.json --root <dir> uninstall [--dry-run] [--purge-data]
-  python3 bootstrap.py --config bundle.json --root <dir> status
-"""
+"""Step 4: user-level bootstrap entrypoint and local instance lifecycle."""
 from __future__ import annotations
 
 import argparse
@@ -29,10 +17,8 @@ from core import config_loader, install_engine  # noqa: E402
 from core.adapters import get_adapter  # noqa: E402
 from core.adapters.local_io import LocalTarballAdapter, LocalZipAdapter  # noqa: E402
 
-
 class BootstrapError(Exception):
     pass
-
 
 def detect_platform():
     system = platform_mod.system().lower()
@@ -41,7 +27,6 @@ def detect_platform():
     os_name = "windows" if system.startswith("win") else "linux"
     return f"{os_name}-{arch}"
 
-
 def sha256_file(path):
     digest = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -49,14 +34,11 @@ def sha256_file(path):
             digest.update(block)
     return digest.hexdigest()
 
-
 def instance_dir(root, bundle, snapshot_id=None):
     return os.path.join(root, "instances", bundle["bundle_id"], snapshot_id or bundle["snapshot_id"])
 
-
 def state_path(root, bundle):
     return os.path.join(root, "instances", bundle["bundle_id"], bundle["install_policy"]["state_file"])
-
 
 def load_state(root, bundle):
     path = state_path(root, bundle)
@@ -65,7 +47,6 @@ def load_state(root, bundle):
             return json.load(fh)
     return {"instances": {}, "active": None}
 
-
 def save_state(root, bundle, state):
     path = state_path(root, bundle)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -73,7 +54,6 @@ def save_state(root, bundle, state):
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(state, fh, indent=2, sort_keys=True)
     os.replace(tmp, path)
-
 
 def tracked_hashes(inst_dir):
     out = {}
@@ -89,7 +69,6 @@ def tracked_hashes(inst_dir):
                 continue
     return out
 
-
 def check_drift(root, bundle, snapshot_id):
     state = load_state(root, bundle)
     record = state["instances"].get(snapshot_id)
@@ -103,14 +82,12 @@ def check_drift(root, bundle, snapshot_id):
             drift.append(rel)
     return drift
 
-
 def _pid_alive(pid):
     try:
         os.kill(pid, 0)
         return True
     except (OSError, ProcessLookupError):
         return False
-
 
 def acquire_lock(root, bundle, snapshot_id):
     policy = bundle["install_policy"]
@@ -131,11 +108,9 @@ def acquire_lock(root, bundle, snapshot_id):
         json.dump({"pid": os.getpid(), "created": time.time(), "snapshot_id": snapshot_id}, fh)
     return lock_path
 
-
 def release_lock(lock_path):
     if lock_path and os.path.exists(lock_path):
         os.remove(lock_path)
-
 
 def flip_pointer(root, bundle, snapshot_id):
     policy = bundle["install_policy"]
@@ -152,7 +127,6 @@ def flip_pointer(root, bundle, snapshot_id):
         with open(pointer + ".txt", "w", encoding="utf-8") as fh:
             fh.write(target)
     return pointer
-
 
 def write_launchers(root, bundle, inst):
     policy = bundle["install_policy"]
@@ -175,7 +149,6 @@ def write_launchers(root, bundle, inst):
                  '& $Py.FullName @args\n')
     return run_sh
 
-
 def resolve_plan(bundle, platform_name, base_dir):
     runtime = bundle["runtime"]["targets"][platform_name]
     uv_t = bundle["uv"]["targets"][platform_name]
@@ -189,7 +162,6 @@ def resolve_plan(bundle, platform_name, base_dir):
         "wheel_adapter": bundle["pip_fallback"]["wheel_adapter"],
     }
     return plan
-
 
 def install(bundle, root, platform_name=None, base_dir=".", dry_run=False, force_fallback=False):
     platform_name = platform_name or detect_platform()
@@ -292,7 +264,6 @@ def install(bundle, root, platform_name=None, base_dir=".", dry_run=False, force
     finally:
         release_lock(lock_path)
 
-
 def rollback(bundle, root):
     policy = bundle["install_policy"]
     target = bundle["lifecycle"].get("rollback_to")
@@ -307,7 +278,6 @@ def rollback(bundle, root):
     flip_pointer(root, bundle, target)
     write_launchers(root, bundle, instance_dir(root, bundle, target))
     return {"rolled_back_to": target}
-
 
 def uninstall(bundle, root, snapshot_id=None, dry_run=False, purge_data=False):
     policy = bundle["install_policy"]
@@ -339,7 +309,6 @@ def uninstall(bundle, root, snapshot_id=None, dry_run=False, purge_data=False):
         state["active"] = None
     save_state(root, bundle, state)
     return {"uninstalled": snapshot_id, "preserved": preserved}
-
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="bootstrap")
@@ -374,7 +343,6 @@ def main(argv=None):
     except (BootstrapError, install_engine.InstallError) as exc:
         print(f"bootstrap failed: {exc}", file=sys.stderr)
         return 1
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

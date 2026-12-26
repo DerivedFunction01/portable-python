@@ -36,6 +36,11 @@ The release config validates against the schema with zero errors and contains ze
 - uv's pip interface has no `--frozen` flag. Frozen semantics are carried by the exact-pinned, hash-checked lockfile used with `--offline --require-hashes`.
 - The parts manifest schema version is settled at 1.0.0 in `archive_parts.py`; manifests written as 1.2.0 remain readable.
 
+## No-Python bootstrap
+
+- `consumer/bootstrap.sh` installed the snapshot from the public bucket in a clean environment (`env -i`, no token), using only bash, curl, tar, and sha256sum: it read `runtime_manifest` from `current.json`, verified every part hash, joined and verified the full archive hash, extracted the runtime, and handed off to the extracted Python for `runner.py finalize`. Smoke import packaging 24.2 passes; the launcher reports Python 3.12.8. The script's only reference to Python is locating the extracted binary.
+- `consumer/bootstrap.ps1` carries the same two phases for Windows PowerShell with curl.exe, tar.exe, and Get-FileHash. Not run: no Windows machine is available in this environment.
+
 ## Not run
 
 - Windows install end to end: no Windows non-administrator user account is available in this environment. The Windows runtime and uv hashes are frozen and verified against upstream, and the Windows adapter, lockfile, and launcher forms are in the release config, but no Windows install is claimed.

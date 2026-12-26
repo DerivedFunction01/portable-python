@@ -8,7 +8,6 @@ import zipfile
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from core import install_engine  # noqa: E402
 
-
 def build_wheel(wheelhouse, name="demopkg", version="1.0.0"):
     distinfo = f"{name}-{version}.dist-info"
     files = {
@@ -22,7 +21,6 @@ def build_wheel(wheelhouse, name="demopkg", version="1.0.0"):
         for arc, data in files.items():
             zf.writestr(arc, data)
     return path
-
 
 class TestInstallEngine(unittest.TestCase):
     def setUp(self):
@@ -82,7 +80,6 @@ class TestInstallEngine(unittest.TestCase):
         removed = install_engine.prune_unreferenced(self.wheelhouse, keep)
         self.assertEqual(removed, [os.path.basename(extra)])
         self.assertTrue(os.path.exists(self.wheel))
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,9 +1,4 @@
-"""Local adapters: zip, tarball, executable, directory.
-
-Extraction is safe by construction: absolute member paths, parent traversal,
-escaping symlinks, and case-folded duplicate member paths are rejected.
-Partitioned artifacts are joined and verified through archive_parts.
-"""
+"""Local adapters: zip, tarball, executable, directory."""
 from __future__ import annotations
 
 import os
@@ -17,11 +12,7 @@ import archive_parts  # noqa: E402
 
 from .base import Adapter, AdapterError, register  # noqa: E402
 
-
 def _check_members(names, case_fold_check=None):
-    # Case-folded duplicates are a hazard only on case-insensitive target
-    # filesystems (Windows). Genuine upstream archives legitimately carry
-    # case-differing members (terminfo entries) that coexist on Linux.
     if case_fold_check is None:
         case_fold_check = os.name == "nt"
     seen = {}
@@ -35,13 +26,11 @@ def _check_members(names, case_fold_check=None):
                 raise AdapterError(f"case-folded duplicate archive member: {name!r} vs {seen[folded]!r}")
             seen[folded] = norm
 
-
 def safe_extract_zip(zip_path, dest_dir, case_fold_check=None):
     with zipfile.ZipFile(zip_path) as zf:
         _check_members(zf.namelist(), case_fold_check)
         zf.extractall(dest_dir)
     return dest_dir
-
 
 def _link_escapes(member, ):
     """A link is unsafe only when its resolved target leaves the extraction
@@ -57,7 +46,6 @@ def _link_escapes(member, ):
     resolved = os.path.normpath(os.path.join(base, member.linkname.replace("\\", "/")))
     return resolved == ".." or resolved.startswith("../") or os.path.isabs(resolved)
 
-
 def safe_extract_tar(tar_path, dest_dir, case_fold_check=None):
     with tarfile.open(tar_path) as tf:
         members = tf.getmembers()
@@ -67,7 +55,6 @@ def safe_extract_tar(tar_path, dest_dir, case_fold_check=None):
                 raise AdapterError(f"unsafe link in archive: {m.name!r} -> {m.linkname!r}")
         tf.extractall(dest_dir, filter="data")
     return dest_dir
-
 
 def materialize(adapter, dest_dir, base_dir="."):
     """Return the path of the adapter's artifact, joining parts if needed."""
@@ -83,7 +70,6 @@ def materialize(adapter, dest_dir, base_dir="."):
         raise AdapterError(f"adapter {adapter.id}: source not found: {src}")
     return src
 
-
 @register
 class LocalZipAdapter(Adapter):
     type_name = "local_zip"
@@ -96,7 +82,6 @@ class LocalZipAdapter(Adapter):
     def extract(self, dest_dir, base_dir="."):
         artifact = self.fetch(os.path.dirname(os.path.abspath(dest_dir)), base_dir)
         return safe_extract_zip(artifact, dest_dir)
-
 
 @register
 class LocalTarballAdapter(Adapter):
@@ -122,7 +107,6 @@ class LocalTarballAdapter(Adapter):
             return dest_dir
         return safe_extract_tar(artifact, dest_dir)
 
-
 @register
 class ExecutableAdapter(Adapter):
     type_name = "executable"
@@ -139,7 +123,6 @@ class ExecutableAdapter(Adapter):
         if chmod:
             os.chmod(out, int(chmod, 8))
         return out
-
 
 @register
 class DirectoryAdapter(Adapter):

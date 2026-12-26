@@ -1,14 +1,4 @@
-"""Step 1: stdlib-only bundle config loader and schema validator.
-
-Validates a bundle config against bundle.schema.json using the JSON Schema
-subset that schema uses (type, required, properties, additionalProperties,
-const, enum, pattern, numeric and length bounds, items, uniqueItems, oneOf,
-local $ref/$defs), then resolves adapter cross-references, enforces the
-locked invariants, and runs free-disk / writability pre-flight checks.
-
-Invalid configs raise ConfigError; the CLI maps that to exit code 2 with
-zero side effects.
-"""
+"""Step 1: stdlib-only bundle config loader and schema validator."""
 from __future__ import annotations
 
 import json
@@ -24,10 +14,8 @@ except ModuleNotFoundError:  # Python < 3.11
 
 EXIT_INVALID = 2
 
-
 class ConfigError(Exception):
     pass
-
 
 def _type_ok(value, t):
     return {
@@ -39,7 +27,6 @@ def _type_ok(value, t):
         "boolean": lambda v: isinstance(v, bool),
         "null": lambda v: v is None,
     }[t](value)
-
 
 class SchemaValidator:
     def __init__(self, schema):
@@ -121,7 +108,6 @@ class SchemaValidator:
                     self.validate(v, node["items"], f"{path}[{i}]")
         return self.errors
 
-
 class Bundle:
     def __init__(self, data, source_path=None):
         self.data = data
@@ -147,7 +133,6 @@ class Bundle:
         import hashlib
         return hashlib.sha256(json.dumps(self.data, sort_keys=True).encode()).hexdigest()
 
-
 def load_config(path, schema_path=None):
     path = str(path)
     if path.endswith(".toml"):
@@ -170,7 +155,6 @@ def load_config(path, schema_path=None):
     _check_cross_references(bundle)
     _check_invariants(bundle)
     return bundle
-
 
 def _check_cross_references(bundle):
     adapters = bundle.adapters
@@ -195,7 +179,6 @@ def _check_cross_references(bundle):
         if lock is None:
             raise ConfigError(f"no lockfile entry for platform {target!r}")
 
-
 def _check_invariants(bundle):
     if bundle["network_policy"]["offline_default"] is not True:
         raise ConfigError("network_policy.offline_default must be true")
@@ -211,9 +194,7 @@ def _check_invariants(bundle):
     if not (pp["min_chunk_size_bytes"] <= pp["default_chunk_size_bytes"] <= pp["max_chunk_size_bytes"]):
         raise ConfigError("partition chunk bounds are inconsistent")
 
-
 _ADMIN_PREFIXES = ("/usr", "/etc", "/opt", "/var", "/bin", "/sbin", "c:\\windows", "c:\\program files")
-
 
 def preflight(bundle, dest_dir, archive_bytes=0):
     """Free-disk and destination checks. Raises ConfigError before any write."""
@@ -235,7 +216,6 @@ def preflight(bundle, dest_dir, archive_bytes=0):
         raise ConfigError(f"insufficient free disk: {free} bytes free, {need} required")
     return {"dest_dir": dest_dir, "free_bytes": free, "required_bytes": need}
 
-
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if len(argv) != 1:
@@ -249,7 +229,6 @@ def main(argv=None):
     print(f"valid: {bundle['bundle_id']} snapshot {bundle['snapshot_id']} "
           f"schema {bundle['schema_version']} adapters {len(bundle.adapters)}")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
