@@ -47,7 +47,11 @@ The release config validates against the schema with zero errors and contains ze
 - Bucket only: the consumer files (`bootstrap.sh`, `bootstrap.ps1`, `runner.py`, this spec) are served from the bucket root, so a machine with nothing but network access downloads two files and runs the bootstrap. The anonymous bucket install above is the proof.
 - A Windows prefix now stands in the bucket at `core/windows-x86_64/py312` with its own pointer naming the Windows runtime manifest; its snapshot files are the same frozen artifacts (bundle, Windows runtime parts, uv.exe, wheelhouse, Windows lockfile).
 
+## Windows end-to-end run
+
+Run on a real Windows 11 machine (PowerShell 5.1 terminal inside Antigravity IDE) with no Windows Python: `where.exe python` resolves only to the Microsoft Store stub under WindowsApps, and `py` is not recognized. `bootstrap.ps1` installed from the bucket's `core/windows-x86_64/py312` prefix into `%LOCALAPPDATA%\portable-python-test` as the user's own account, no administrator prompt: snapshot active, runner uv, smoke import packaging 24.2. The installed `bin/run.ps1` launcher then printed Python 3.12.8 (MSC v.1942 64 bit) and packaging 24.2. The full run is recorded in a PowerShell transcript from the machine.
+
 ## Not run
 
-- Windows install end to end: no Windows non-administrator user account is available in this environment. The Windows runtime and uv hashes are frozen and verified against upstream, and the Windows adapter, lockfile, and launcher forms are in the release config, but no Windows install is claimed.
 - Linux aarch64 and Windows arm64 targets: not built; the schema and config carry the platform enum, and the build script pins x86_64 artifacts only.
+- The Git Bash variant of the Windows test (Variant B in `docs/WINDOWS-TEST.md`): the PowerShell variant stands as the Windows proof.
