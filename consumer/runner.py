@@ -264,6 +264,8 @@ def finish_install(source, bundle, platform_name, root, staging_inst, snapshot_i
     with open(os.path.join(root, "bin", "run.sh"), "w", encoding="utf-8") as fh:
         fh.write('#!/bin/sh\nexec "$(find "' + inst + '/runtime" -name python3 | head -1)" "$@"\n')
     os.chmod(os.path.join(root, "bin", "run.sh"), 0o755)
+    with open(os.path.join(root, "bin", "run.ps1"), "w", encoding="utf-8") as fh:
+        fh.write('$py = Get-ChildItem "' + inst + '\\runtime" -Filter python.exe -Recurse | Select-Object -First 1\n& $py.FullName @args\n')
     state = {"active": snapshot_id, "platform": platform_name, "runner": runner_used,
              "instance": inst, "smoke": smoke.stdout.strip()}
     with open(os.path.join(root, "instances", bundle["bundle_id"], ".install-state.json"), "w", encoding="utf-8") as fh:

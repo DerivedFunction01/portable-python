@@ -77,7 +77,7 @@ A loose folder of tarballs and zips without the prefix layout is not an install 
 
 ### After setup
 
-The install root holds `bin/run.sh` (or the instance under `instances\<bundle_id>\current` on Windows). Run `run.sh -c "import sys; print(sys.version)"` to confirm, and call that interpreter for everything after. Nothing is added to the global PATH. To remove an install, delete the install root.
+The install root holds `bin/run.sh` and `bin/run.ps1`. Run `run.sh -c "import sys; print(sys.version)"` (or `.\bin\run.ps1 -c "import sys; print(sys.version)"` in PowerShell) to confirm, and call that interpreter for everything after. Nothing is added to the global PATH. To remove an install, delete the install root.
 
 ## Commands
 
