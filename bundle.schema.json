@@ -1,0 +1,731 @@
+{
+  "$defs": {
+    "adapter": {
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "uri"
+          ]
+        },
+        {
+          "required": [
+            "path"
+          ]
+        }
+      ],
+      "properties": {
+        "auth_mode": {
+          "enum": [
+            "none",
+            "token_env_ref",
+            "os_keyring",
+            "signed_url"
+          ],
+          "type": "string"
+        },
+        "integrity": {
+          "additionalProperties": false,
+          "properties": {
+            "algorithm": {
+              "const": "sha256",
+              "type": "string"
+            },
+            "expected_sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "manifest_path": {
+              "type": "string"
+            },
+            "required": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "algorithm",
+            "required"
+          ],
+          "type": "object"
+        },
+        "options": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "partitioned": {
+          "type": "boolean"
+        },
+        "path": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "source",
+            "destination",
+            "bidirectional"
+          ],
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "hf_bucket",
+            "local_zip",
+            "local_tarball",
+            "executable",
+            "directory",
+            "https_archive"
+          ],
+          "type": "string"
+        },
+        "uri": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "role",
+        "integrity",
+        "partitioned",
+        "auth_mode",
+        "options"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://gemini.local/portable-python/bundle.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Declarative SSOT schema for user-level, offline-first Portable Python bundles across Windows and Linux, including immutable bucket snapshot lifecycle, local instance install/replace/uninstall lifecycle, self-tuned chunk sizing with default, and pre-flight resource bounds.",
+  "properties": {
+    "adapters": {
+      "additionalProperties": {
+        "$ref": "#/$defs/adapter"
+      },
+      "description": "Keyed dictionary of pluggable source and destination adapters (variable-N registry).",
+      "minProperties": 1,
+      "type": "object"
+    },
+    "bundle_id": {
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$",
+      "type": "string"
+    },
+    "cache_policy": {
+      "additionalProperties": false,
+      "properties": {
+        "eviction_policy": {
+          "default": "strict-pinned-only",
+          "enum": [
+            "lru-on-cap",
+            "strict-pinned-only"
+          ],
+          "type": "string"
+        },
+        "max_cache_size_mb": {
+          "maximum": 65536,
+          "minimum": 128,
+          "type": "integer"
+        },
+        "min_free_disk_mb": {
+          "maximum": 131072,
+          "minimum": 256,
+          "type": "integer"
+        },
+        "prefill_mode": {
+          "enum": [
+            "offline-prefilled",
+            "hybrid-warm"
+          ],
+          "type": "string"
+        },
+        "uv_cache_dir": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "wheelhouse_dir": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "uv_cache_dir",
+        "wheelhouse_dir",
+        "max_cache_size_mb",
+        "min_free_disk_mb",
+        "prefill_mode"
+      ],
+      "type": "object"
+    },
+    "description": {
+      "maxLength": 512,
+      "type": "string"
+    },
+    "install_policy": {
+      "additionalProperties": false,
+      "description": "Local machine instance lifecycle rules for install, replace, uninstall, conflict handling, and layered config overrides.",
+      "properties": {
+        "allow_downgrade": {
+          "default": false,
+          "type": "boolean"
+        },
+        "instance_root_pattern": {
+          "const": "{root}/instances/{bundle_id}/{snapshot_id}/",
+          "type": "string"
+        },
+        "keep_previous_instances": {
+          "default": 2,
+          "maximum": 20,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mutate_global_path": {
+          "const": false,
+          "type": "boolean"
+        },
+        "on_conflict": {
+          "default": "side_by_side",
+          "enum": [
+            "side_by_side",
+            "replace",
+            "fail",
+            "prompt"
+          ],
+          "type": "string"
+        },
+        "on_tracked_drift": {
+          "default": "warn_and_preserve",
+          "enum": [
+            "warn_and_preserve",
+            "stash",
+            "abort"
+          ],
+          "type": "string"
+        },
+        "override_layer": {
+          "description": "Ordered precedence from lowest to highest priority.",
+          "items": {
+            "enum": [
+              "base_bundle",
+              "profile_override",
+              "machine_override",
+              "cli_flags",
+              "runtime_vars"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "pointer_name": {
+          "default": "current",
+          "minLength": 1,
+          "type": "string"
+        },
+        "preserve_user_data_dirs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "purge_data_default": {
+          "default": false,
+          "type": "boolean"
+        },
+        "stale_lock_ttl_seconds": {
+          "default": 1800,
+          "maximum": 86400,
+          "minimum": 60,
+          "type": "integer"
+        },
+        "state_file": {
+          "default": ".install-state.json",
+          "minLength": 1,
+          "type": "string"
+        },
+        "uninstall_behavior": {
+          "default": "refuse_if_active_or_locked",
+          "enum": [
+            "refuse_if_active_or_locked",
+            "deactivate_then_remove",
+            "dry_run_only"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "instance_root_pattern",
+        "state_file",
+        "pointer_name",
+        "on_conflict",
+        "allow_downgrade",
+        "keep_previous_instances",
+        "uninstall_behavior",
+        "mutate_global_path",
+        "override_layer"
+      ],
+      "type": "object"
+    },
+    "install_routes": {
+      "description": "Declarative mappings connecting source adapter IDs to destination adapter IDs.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "route_id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "route_id",
+          "source",
+          "destination",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "lifecycle": {
+      "additionalProperties": false,
+      "properties": {
+        "anonymous_read_fallback": {
+          "default": true,
+          "type": "boolean"
+        },
+        "immutable_snapshots": {
+          "const": true,
+          "type": "boolean"
+        },
+        "min_free_bytes": {
+          "description": "Minimum free disk bytes required before join or extraction, beyond archive size multiplier.",
+          "maximum": 137438953472,
+          "minimum": 268435456,
+          "type": "integer"
+        },
+        "mirror_priority": {
+          "description": "Ordered list of source adapter IDs for deterministic mirror failover.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "namespace_pattern": {
+          "const": "{bucket}/{profile}/{os}-{arch}/py{py_ver}/{snapshot_id}/",
+          "type": "string"
+        },
+        "peak_disk_multiplier": {
+          "default": 3.0,
+          "description": "Multiplier applied to full archive size during join+extract pre-flight free-space checks.",
+          "maximum": 4.0,
+          "minimum": 2.0,
+          "type": "number"
+        },
+        "pointer_file": {
+          "default": "current.json",
+          "minLength": 1,
+          "type": "string"
+        },
+        "retention_keep": {
+          "description": "Number of latest snapshots to retain in addition to current.json and rollback_to.",
+          "maximum": 50,
+          "minimum": 2,
+          "type": "integer"
+        },
+        "rollback_to": {
+          "description": "Optional prior immutable snapshot_id pinned for fast pointer rollback or GC protection.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "staging_prefix": {
+          "default": "_staging/",
+          "minLength": 1,
+          "type": "string"
+        },
+        "status": {
+          "default": "active",
+          "enum": [
+            "active",
+            "deprecated",
+            "tombstoned"
+          ],
+          "type": "string"
+        },
+        "tombstone_reason": {
+          "maxLength": 256,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "namespace_pattern",
+        "pointer_file",
+        "immutable_snapshots",
+        "retention_keep",
+        "min_free_bytes",
+        "staging_prefix",
+        "anonymous_read_fallback",
+        "status"
+      ],
+      "type": "object"
+    },
+    "lockfiles": {
+      "additionalProperties": false,
+      "properties": {
+        "hash_pinned": {
+          "const": true,
+          "type": "boolean"
+        },
+        "per_platform": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "format": {
+                "enum": [
+                  "requirements-lock-txt",
+                  "uv-lock"
+                ],
+                "type": "string"
+              },
+              "path": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "sha256",
+              "format"
+            ],
+            "type": "object"
+          },
+          "minProperties": 1,
+          "type": "object"
+        }
+      },
+      "required": [
+        "hash_pinned",
+        "per_platform"
+      ],
+      "type": "object"
+    },
+    "network_policy": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_internet": {
+          "default": false,
+          "type": "boolean"
+        },
+        "allowed_hosts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "max_retries": {
+          "maximum": 5,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "offline_default": {
+          "const": true,
+          "type": "boolean"
+        },
+        "timeout_seconds": {
+          "maximum": 300,
+          "minimum": 5,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "allow_internet",
+        "offline_default",
+        "timeout_seconds",
+        "max_retries"
+      ],
+      "type": "object"
+    },
+    "partition_policy": {
+      "additionalProperties": false,
+      "properties": {
+        "adapter_limit_bytes": {
+          "description": "Optional destination adapter max object upload size used by auto-tuning.",
+          "maximum": 5368709120,
+          "minimum": 1048576,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "atomic_reassembly": {
+          "const": true,
+          "type": "boolean"
+        },
+        "chunk_name_pattern": {
+          "const": "{name}.part{index:04d}",
+          "type": "string"
+        },
+        "chunk_size_mode": {
+          "default": "auto",
+          "description": "auto self-tunes chunk size using default_chunk_size_bytes, adapter upload limit, min/max bounds, and max_parts guard.",
+          "enum": [
+            "auto",
+            "fixed"
+          ],
+          "type": "string"
+        },
+        "default_chunk_size_bytes": {
+          "default": 52428800,
+          "maximum": 536870912,
+          "minimum": 1048576,
+          "type": "integer"
+        },
+        "fixed_chunk_size_bytes": {
+          "description": "Explicit override used only when chunk_size_mode is 'fixed'.",
+          "maximum": 536870912,
+          "minimum": 1048576,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "full_hash_algo": {
+          "const": "sha256",
+          "type": "string"
+        },
+        "manifest_suffix": {
+          "const": ".parts.json",
+          "type": "string"
+        },
+        "max_chunk_size_bytes": {
+          "default": 536870912,
+          "maximum": 536870912,
+          "minimum": 1048576,
+          "type": "integer"
+        },
+        "max_parts": {
+          "default": 500,
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "min_chunk_size_bytes": {
+          "default": 1048576,
+          "maximum": 104857600,
+          "minimum": 65536,
+          "type": "integer"
+        },
+        "part_hash_algo": {
+          "const": "sha256",
+          "type": "string"
+        },
+        "rollback_on_mismatch": {
+          "const": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "chunk_name_pattern",
+        "chunk_size_mode",
+        "default_chunk_size_bytes",
+        "min_chunk_size_bytes",
+        "max_chunk_size_bytes",
+        "max_parts",
+        "part_hash_algo",
+        "full_hash_algo",
+        "atomic_reassembly",
+        "rollback_on_mismatch"
+      ],
+      "type": "object"
+    },
+    "pip_fallback": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "pip_version": {
+          "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "wheel_adapter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled",
+        "pip_version",
+        "wheel_adapter",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "platforms": {
+      "items": {
+        "enum": [
+          "linux-x86_64",
+          "linux-aarch64",
+          "windows-x86_64",
+          "windows-arm64"
+        ],
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "runtime": {
+      "additionalProperties": false,
+      "properties": {
+        "install_scope": {
+          "const": "user-level-no-admin",
+          "type": "string"
+        },
+        "provider": {
+          "const": "astral-python-build-standalone",
+          "type": "string"
+        },
+        "python_version": {
+          "pattern": "^3\\.(1[1-9]|[2-9][0-9])\\.[0-9]+$",
+          "type": "string"
+        },
+        "release_tag": {
+          "pattern": "^[0-9]{8}$",
+          "type": "string"
+        },
+        "targets": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "source_adapter": {
+                "type": "string"
+              },
+              "unpack_subdir": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "source_adapter",
+              "sha256",
+              "unpack_subdir"
+            ],
+            "type": "object"
+          },
+          "minProperties": 1,
+          "type": "object"
+        }
+      },
+      "required": [
+        "provider",
+        "python_version",
+        "release_tag",
+        "install_scope",
+        "targets"
+      ],
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "1.3.0",
+      "type": "string"
+    },
+    "snapshot_id": {
+      "description": "Immutable snapshot identifier (e.g. 20261226T2010Z-r1). Existing snapshot paths are never overwritten.",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$",
+      "type": "string"
+    },
+    "uv": {
+      "additionalProperties": false,
+      "properties": {
+        "binary_mode": {
+          "const": "static-single-binary",
+          "type": "string"
+        },
+        "targets": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "binary_name": {
+                "enum": [
+                  "uv",
+                  "uv.exe"
+                ],
+                "type": "string"
+              },
+              "sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "source_adapter": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "source_adapter",
+              "sha256",
+              "binary_name"
+            ],
+            "type": "object"
+          },
+          "minProperties": 1,
+          "type": "object"
+        },
+        "version": {
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "binary_mode",
+        "targets"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "bundle_id",
+    "snapshot_id",
+    "runtime",
+    "uv",
+    "pip_fallback",
+    "cache_policy",
+    "network_policy",
+    "lockfiles",
+    "lifecycle",
+    "install_policy",
+    "adapters",
+    "partition_policy"
+  ],
+  "title": "Portable Python Bundle Configuration",
+  "type": "object"
+}
