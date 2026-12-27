@@ -138,18 +138,43 @@ def changed_paths() -> set[str]:
     return out
 
 
+def _explicit_targets(explicit_paths: list[str]) -> tuple[list[str], bool]:
+    modules: list[str] = []
+    full_suite = False
+    for raw in explicit_paths:
+        if not raw.strip():
+            continue
+        path = Path(raw)
+        absolute = path if path.is_absolute() else ROOT / path
+        if absolute.is_dir():
+            full_suite = True
+            continue
+        if path.suffix == ".py" and path.name.startswith("test_"):
+            try:
+                relative = absolute.relative_to(ROOT)
+                modules.append(".".join(relative.with_suffix("").parts))
+            except ValueError:
+                modules.append(path.stem)
+            continue
+        full_suite = True
+    return modules, full_suite
+
+
 def run_tests(explicit_paths: list[str], force_all: bool) -> int:
     if explicit_paths:
-        targets = []
-        for raw in explicit_paths:
-            path = Path(raw)
-            if path.suffix == ".py" and path.name.startswith("test_"):
-                targets.append("tests." + path.stem)
-            else:
-                targets.append(raw)
+        modules, full_suite = _explicit_targets(explicit_paths)
+        if full_suite or not modules:
+            print(
+                "==> explicit paths resolve to the full suite "
+                f"(modules named directly: {modules or 'none'})"
+            )
+            return run_cmd(
+                "unittest suite",
+                [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
+            )
         return run_cmd(
             "explicit unittest targets",
-            [sys.executable, "-m", "unittest", *targets],
+            [sys.executable, "-m", "unittest", *modules],
         )
     if not force_all:
         changed = changed_paths()
