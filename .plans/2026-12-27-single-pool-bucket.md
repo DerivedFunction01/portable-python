@@ -5,7 +5,7 @@ Executor: unclaimed
 
 ## Objective
 
-Replace the one-bucket-per-bundle layout with one bucket that hosts a shared pool of artifacts plus small per-bundle manifests. Runtime archives, uv binaries, and wheels are stored once each, keyed by their version-qualified names; a bundle is a manifest and a pair of lockfiles that reference pool objects, so bundles that differ by a few packages, a package version, or a variant (torch CPU vs CUDA) share everything else. The work ends when the core and starter bundles install anonymously from the single pool bucket on Linux and Windows, a version-variant proof shows the pool growing only by the differing wheels, and the ML bundle (torch CPU + transformers) is published pool-native.
+Replace the one-bucket-per-bundle layout with one bucket that hosts a shared pool of artifacts plus small per-bundle manifests. Runtime archives, uv binaries, and wheels are stored once each, keyed by their version-qualified names; a bundle is a manifest and a pair of lockfiles that reference pool objects, so bundles that differ by a few packages, a package version, or a variant (torch CPU vs CUDA) share everything else. The work ends when the starter bundle installs anonymously from the single pool bucket on Linux and the core bundle on Windows (one end-to-end install per platform, each exercising the full pool path), a version-variant measurement shows the pool growing only by the differing wheels, and the ML bundle (torch CPU + transformers) is published pool-native.
 
 ## Rulings
 
@@ -16,6 +16,7 @@ Replace the one-bucket-per-bundle layout with one bucket that hosts a shared poo
 - The flag is on the source, as proposed: the `hf_bucket` adapter gains `options.pool`, and the consumer runner and bootstraps gain the matching pool resolution, where artifact paths in a `1.4.0` manifest resolve from the bucket root instead of a snapshot directory. Directory sources mirror the same layout, so `--source-dir` proofs keep working.
 - The wheelhouse zip is retired for pool bundles: the installer fetches the individual wheels the bundle's lockfile pins, into a local find-links directory, and installs offline from it. The lockfile remains the hash authority; the manifest's per-platform wheel list names the pool paths to fetch.
 - Variants are bundle manifests over one pool, never separate pools: torch CPU and torch CUDA are two bundle ids selecting different pool objects; two bundles pinning different numpy versions reference both numpy wheels, each stored once.
+- Proof scope: one end-to-end install per claim, never per bundle. A claim is a code path (pool pointer resolution, per-wheel fetch, a platform bootstrap), and the cheapest bundle that exercises it carries its proof: the starter on Linux (largest wheel set through the fetch loop), the core on Windows (same bootstrap and runner path at a third of the transfer). Paths the unit suite already carries (local-directory source, pip fallback, hash rejection, unpack) are not re-proven end to end per bundle; they re-prove only when their own code changes. A variant is measured (bucket size before and after), not installed.
 - Parallelization: step 1 lands the `1.4.0` schema contract alone. Steps 2, 3, and 4 then run as parallel lanes over that contract (adapter and consumer source, installer fetch, build and publish), each in its own files. Step 5 consumes step 4's publisher output (the pool bucket contents). Step 6 consumes the installed instances steps 2 and 3 produce against step 5's bucket. Step 7 consumes step 5's bucket and step 4's build flow. Serial exceptions: none beyond those artifact flows; no step waits on another step's verdict.
 - Invalidation risk: steps 6 and 7 are exposed to the in-flight per-bundle starter rebuild (uv-compiled locks, manylinux_2_28 floor). If that flow proves defective, the pool build inherits the defect; the priced re-run is one starter rebuild under the pool flow, not a redesign.
 - Estimates follow the spec's supervision-rules Estimates passage; proof steps are priced in its long-duration classes because their wall clock is set by artifact transfer sizes on two machines, not by code volume.
@@ -104,20 +105,20 @@ est: 30m
 
 ### Step 6 — Proofs from the single bucket
 
-Anonymous installs (no token) of the core and starter pool bundles on Linux through `consumer/runner.py`, with the starter smoke set (numpy, pandas, pyarrow, duckdb, playwright, requests imports; pytest and ruff versions). Windows starter install on the owner's PC through `bootstrap.ps1` from the pool bucket, same smoke set. A variant proof: publish a test bundle identical to starter except one package version, and measure the bucket size delta, which must equal only the differing wheels. Record all three in `docs/VERIFICATION_REPORT.md`; retire the two per-bundle buckets only after these pass, as a separate owner-visible act.
+Two end-to-end installs, one per platform claim. Linux: anonymous install (no token) of the starter pool bundle through `consumer/runner.py`, with the starter smoke set (numpy, pandas, pyarrow, duckdb, playwright, requests imports; pytest and ruff versions); the starter carries the Linux proof because its wheel set is the largest through the per-wheel fetch loop. Windows: install of the core pool bundle on the owner's PC through `bootstrap.ps1` from the pool bucket, with the core smoke (Python version, packaging import); the core carries the Windows proof because the bootstrap and runner path is identical and its transfer is a third of the starter's. The second bundle on each platform is verified without a transfer: its pointer resolves and its manifest and lockfiles validate against the pool listing from step 5. A variant measurement: publish a test bundle identical to starter except one package version, and measure the bucket size delta from bucket info before and after, which must equal only the differing wheels; the variant is not installed. Record the two installs and the measurement in `docs/VERIFICATION_REPORT.md`; retire the two per-bundle buckets only after these pass, as a separate owner-visible act.
 
 <!-- wb-step
 step=6
 todos=pool-proofs
 requires=pool-source-flag|pool-install-fetch|pool-bucket-publish
-est=60m
-fanout=Linux proof lane | Windows proof lane | variant-delta measurement lane
+est=40m
+fanout=Linux starter install lane | Windows core install lane | variant-delta measurement lane
 exposed=4
 -->
 files: `docs/VERIFICATION_REPORT.md`
-verify: the three proof runs themselves; the variant delta is measured from bucket info before and after, not estimated
-done when: both platforms install the starter bundle from the one bucket with the full smoke set green, and the variant publish grows the bucket only by its differing wheels
-est: 60m, long-duration class: two full installs whose wall clock is set by artifact transfer
+verify: the two proof runs themselves; the variant delta is measured from bucket info before and after, not estimated
+done when: the starter installs from the one bucket on Linux with the full smoke set green, the core installs from the one bucket on Windows, and the variant publish grows the bucket only by its differing wheels
+est: 40m, long-duration class: two installs whose wall clock is set by artifact transfer, one per platform
 
 ### Step 7 — ML bundle, pool-native
 
