@@ -156,6 +156,13 @@ def _explicit_targets(explicit_paths: list[str]) -> tuple[list[str], bool]:
             except ValueError:
                 modules.append(path.stem)
             continue
+        if not path.suffix and len(path.parts) == 1:
+            named = raw if raw.startswith("test_") else f"test_{raw}"
+            found = sorted((ROOT / "tests").rglob(f"{named}.py"))
+            if found:
+                relative = found[0].relative_to(ROOT)
+                modules.append(".".join(relative.with_suffix("").parts))
+                continue
         full_suite = True
     return modules, full_suite
 
