@@ -54,7 +54,7 @@ Linux, or Git Bash on Windows:
 ```sh
 curl -LO https://huggingface.co/buckets/<ns>/<bucket>/resolve/consumer/bootstrap.sh
 curl -LO https://huggingface.co/buckets/<ns>/<bucket>/resolve/consumer/runner.py
-bash bootstrap.sh --bucket hf://buckets/<ns>/<bucket>/core/linux-x86_64/py312 --root ~/.local/portable-python --smoke-import packaging
+bash bootstrap.sh --bucket hf://buckets/<ns>/<bucket>/core/linux-x86_64/py312 --root $HOME/.local/portable-python --smoke-import packaging
 ```
 
 Keep `bootstrap` and `runner.py` in the same folder; the bootstrap calls the runner next to it. The bootstrap downloads the runtime in parts, verifies every part hash and the full archive hash, extracts it, and finishes the install with the extracted Python. A private bucket also works: set `HF_TOKEN` in the environment first.
@@ -64,11 +64,11 @@ Keep `bootstrap` and `runner.py` in the same folder; the bootstrap calls the run
 Copy the published prefix directory (the folder holding `current.json` and the snapshot directory) to the machine by any means, and run the same bootstrap against it:
 
 ```sh
-bash bootstrap.sh --source-dir /path/to/prefix --root ~/.local/portable-python --smoke-import packaging
+bash bootstrap.sh --source-dir /path/to/prefix --root $HOME/.local/portable-python --smoke-import packaging
 ```
 
 ```powershell
-.\bootstrap.ps1 -SourceDir D:\prefix -Root $env:LOCALAPPDATA\portable-python -SmokeImport packaging
+.\bootstrap.ps1 -SourceDir .\prefix -Root $env:LOCALAPPDATA\portable-python -SmokeImport packaging
 ```
 
 Every fetch is a local copy; nothing reaches the network.
@@ -84,7 +84,7 @@ The install root holds `bin/run.sh` and `bin/run.ps1`. Run `run.sh -c "import sy
 No Python yet, Linux or Git Bash:
 
 ```sh
-bash bootstrap.sh --bucket hf://buckets/<ns>/<bucket>/core/linux-x86_64/py312 --root ~/.local/portable-python --smoke-import packaging
+bash bootstrap.sh --bucket hf://buckets/<ns>/<bucket>/core/linux-x86_64/py312 --root $HOME/.local/portable-python --smoke-import packaging
 ```
 
 No Python yet, Windows PowerShell:
@@ -96,11 +96,11 @@ No Python yet, Windows PowerShell:
 With Python already present:
 
 ```sh
-python3 runner.py install --bucket hf://buckets/<ns>/<bucket>/core/linux-x86_64/py312 --root ~/.local/portable-python --smoke-import packaging
-python3 runner.py install --source-dir ./py312 --root ~/.local/portable-python --smoke-import packaging
+python3 runner.py install --bucket hf://buckets/<ns>/<bucket>/core/linux-x86_64/py312 --root $HOME/.local/portable-python --smoke-import packaging
+python3 runner.py install --source-dir ./py312 --root $HOME/.local/portable-python --smoke-import packaging
 python3 runner.py unpack --source-dir ./downloads --out ./unpacked
-python3 runner.py status --root ~/.local/portable-python
-~/.local/portable-python/bin/run.sh -c "import packaging; print(packaging.__version__)"
+python3 runner.py status --root $HOME/.local/portable-python
+$HOME/.local/portable-python/bin/run.sh -c "import packaging; print(packaging.__version__)"
 ```
 
 `unpack` is the directory form: it joins every partitioned archive in the directory and safely extracts every tarball and zip it finds, for consumers who only need the artifacts, not an installed instance.

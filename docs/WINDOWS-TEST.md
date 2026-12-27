@@ -17,7 +17,7 @@ Both are expected to find nothing or fail. If a Windows Python is already instal
 
 ```powershell
 cd $env:USERPROFILE\Downloads
-New-Item -ItemType Directory -Force pp-test | Out-Null
+$null = New-Item -ItemType Directory -Force pp-test
 cd pp-test
 Invoke-WebRequest https://huggingface.co/buckets/DerivedFunction1/portable-python/resolve/consumer/bootstrap.ps1 -OutFile bootstrap.ps1
 Invoke-WebRequest https://huggingface.co/buckets/DerivedFunction1/portable-python/resolve/consumer/runner.py -OutFile runner.py
@@ -30,11 +30,11 @@ powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1 -Bucket hf://buckets/De
 Git Bash detects as Windows and installs the Windows runtime from the Windows prefix.
 
 ```sh
-cd ~/Downloads && mkdir -p pp-test && cd pp-test
+cd $HOME/Downloads && mkdir -p pp-test && cd pp-test
 curl -LO https://huggingface.co/buckets/DerivedFunction1/portable-python/resolve/consumer/bootstrap.sh
 curl -LO https://huggingface.co/buckets/DerivedFunction1/portable-python/resolve/consumer/runner.py
-bash bootstrap.sh --bucket hf://buckets/DerivedFunction1/portable-python/core/windows-x86_64/py312 --root ~/portable-python-test --smoke-import packaging
-PY=$(find ~/portable-python-test/instances -name python.exe | head -1)
+bash bootstrap.sh --bucket hf://buckets/DerivedFunction1/portable-python/core/windows-x86_64/py312 --root $HOME/portable-python-test --smoke-import packaging
+PY=$(find $HOME/portable-python-test/instances -name python.exe -print -quit)
 "$PY" -c "import sys, packaging; print(sys.version); print(packaging.__version__)"
 ```
 

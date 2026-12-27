@@ -33,5 +33,5 @@ Publishing and consuming are scripts, not manual steps:
 ```sh
 python3 archive_parts.py --self-test
 python3 -m unittest discover -s tests
-python3 bootstrap.py --config bundle.example.json --root /tmp/pp --dry-run
+python3 bootstrap.py --config bundle.example.json --root ./pp-dry-run --dry-run
 ```

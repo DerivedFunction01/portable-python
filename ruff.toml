@@ -1,0 +1,7 @@
+# Lint configuration for check.py's ruff leg. The selection is the
+# correctness core (syntax errors and undefined-name class) only:
+# the repo's code predates ruff, and the wider default findings
+# (style, pyupgrade, unused names) plus the one-time reformat are a
+# separate cleanup owned by the code's lane, not this gate's wiring.
+[lint]
+select = ["E9", "F63", "F7", "F82"]
