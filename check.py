@@ -7,6 +7,7 @@ Modes:
   python3 check.py --fix        # Apply formatting and safe lint fixes only
   python3 check.py --scan       # Run only the registered spec scanners
   python3 check.py <test_path>  # Run the gate with explicit test path(s)
+  python3 check.py --workers N  # Scanner legs run in parallel, bounded by N
 
 Lint is governed by ruff.toml. There is no format leg in the
 default gate: the tree predates ruff format, and the one-time
@@ -25,6 +26,7 @@ import argparse
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -76,22 +78,42 @@ def ruff_cmd() -> list[str] | None:
     return None
 
 
-def run_scanners() -> int:
+def _scanner_leg(node: str, leg: str) -> tuple[int, str]:
+    script = ROOT / "tools" / "gate" / "scanners" / f"{leg}.mjs"
+    if not script.is_file():
+        return 1, f"==> scanner {leg}: missing at {script}; run the spec sync"
+    result = subprocess.run(
+        [node, str(script), "--target", str(ROOT)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.returncode, (result.stdout + result.stderr).rstrip()
+
+
+def run_scanners(workers: int | None = None) -> int:
     node = shutil.which("node")
     if node is None:
         print("==> spec scanners: node not found on PATH; legs cannot run")
         return 1
+    if workers is None or workers <= 1:
+        worst = 0
+        for leg in SCANNER_LEGS:
+            code, output = _scanner_leg(node, leg)
+            print(f"==> scanner {leg}")
+            if output:
+                print(output)
+            if code != 0:
+                worst = 1
+        return worst
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(lambda leg: _scanner_leg(node, leg), SCANNER_LEGS))
     worst = 0
-    for leg in SCANNER_LEGS:
-        script = ROOT / "tools" / "gate" / "scanners" / f"{leg}.mjs"
-        if not script.is_file():
-            print(f"==> scanner {leg}: missing at {script}; run the spec sync")
-            worst = 1
-            continue
-        code = run_cmd(
-            f"scanner {leg}",
-            [node, str(script), "--target", str(ROOT)],
-        )
+    for leg, (code, output) in zip(SCANNER_LEGS, results):
+        print(f"==> scanner {leg}")
+        if output:
+            print(output)
         if code != 0:
             worst = 1
     return worst
@@ -166,11 +188,19 @@ def main() -> int:
     parser.add_argument(
         "--all", action="store_true", help="run the full test suite unconditionally"
     )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=None,
+        help="bound for parallel scanner legs (default: serial)",
+    )
     parser.add_argument("paths", nargs="*", help="optional explicit test paths")
     args = parser.parse_args()
+    if args.workers is not None and args.workers < 1:
+        parser.error("--workers must be a positive integer")
 
     if args.scan:
-        return run_scanners()
+        return run_scanners(args.workers)
 
     ruff = ruff_cmd()
     if ruff is None:
@@ -189,7 +219,7 @@ def main() -> int:
     code = run_cmd("ruff lint check", [*ruff, "check", *PYTHON_PATHS])
     if code:
         return code
-    code = run_scanners()
+    code = run_scanners(args.workers)
     if code:
         return code
     if args.fast:
