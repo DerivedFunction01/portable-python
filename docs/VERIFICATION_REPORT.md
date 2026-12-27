@@ -51,6 +51,14 @@ The release config validates against the schema with zero errors and contains ze
 
 Run on a real Windows 11 machine (PowerShell 5.1 terminal inside Antigravity IDE) with no Windows Python: `where.exe python` resolves only to the Microsoft Store stub under WindowsApps, and `py` is not recognized. `bootstrap.ps1` installed from the bucket's `core/windows-x86_64/py312` prefix into `%LOCALAPPDATA%\portable-python-test` as the user's own account, no administrator prompt: snapshot active, runner uv, smoke import packaging 24.2. The installed `bin/run.ps1` launcher then printed Python 3.12.8 (MSC v.1942 64 bit) and packaging 24.2. The full run is recorded in a PowerShell transcript from the machine.
 
+## Starter bundle
+
+Snapshot `20261227T0543Z-r1` of bundle `portable-py312-starter` stands in its own public bucket under both platform prefixes. The package set is numpy, pandas, pyarrow, duckdb, playwright, requests, pytest, pytest-xdist, pytest-timeout, and ruff; both platforms resolve the same versions (numpy 2.5.5, pandas 3.1.2, pyarrow 27.0.0, duckdb 2.0.1, requests 2.34.2, playwright 1.66.1, pytest 9.2.0, ruff 0.17.8).
+
+- Linux: anonymous install (no token) through `consumer/bootstrap.sh` from the bucket; every listed package imports at the resolved version, duckdb answers a query, and pytest and ruff report their versions through the launcher.
+- Windows: `bootstrap.ps1` installed the same snapshot on a real Windows 11 machine with no Windows Python, into a fresh root, runner uv, smoke import duckdb 2.0.1; the launcher then printed the same import set at the same versions, the duckdb query answer, pytest 9.2.0, and ruff 0.17.8. The run is recorded in a PowerShell transcript on the machine.
+- Build defect found by the first starter build and cured: resolving the wheel sets with `pip download --platform` evaluated dependency markers against the build host and rejected abi3 wheels, so the Windows set silently lost its Windows-only dependencies (colorama, required by pytest) and resolved different versions than the Linux set. The build now compiles both platforms' lockfiles with `uv pip compile` against explicit target platforms (linux `x86_64-manylinux_2_28`, windows `x86_64-pc-windows-msvc`) and fetches the exact compiled pins, accepting the `cp312` and `abi3` ABIs and the manylinux ladder up to 2_28. The Linux wheels in current snapshots therefore require glibc 2.28 or newer.
+
 ## Not run
 
 - Linux aarch64 and Windows arm64 targets: not built; the schema and config carry the platform enum, and the build script pins x86_64 artifacts only.
