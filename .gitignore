@@ -1,5 +1,6 @@
 __pycache__/
 *.pyc
 build/
+.venv/
 bundle.release.json
 var/
