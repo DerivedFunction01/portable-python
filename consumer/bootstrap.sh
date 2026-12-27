@@ -31,7 +31,7 @@ fetch() {
   if [ -n "$SOURCE_DIR" ]; then
     cp "$SOURCE_DIR/$1" "$2"
   else
-    curl -fsSL ${HF_TOKEN:+ -H "Authorization: Bearer $HF_TOKEN"} -o "$2" "$BASE_URL/$1"
+    curl -fsSL --retry 3 --retry-delay 5 --max-time 300 ${HF_TOKEN:+ -H "Authorization: Bearer $HF_TOKEN"} -o "$2" "$BASE_URL/$1"
   fi
 }
 json_str() {

@@ -10,6 +10,7 @@ import platform as platform_mod
 import shutil
 import subprocess
 import sys
+import time
 import tarfile
 import urllib.request
 import zipfile
@@ -86,15 +87,18 @@ class HfBucketSource:
     def fetch(self, rel, dest):
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         tmp = dest + ".tmp"
-        try:
-            with self._request(self._url(rel)) as resp, open(tmp, "wb") as fh:
-                shutil.copyfileobj(resp, fh, 1024 * 1024)
-            os.replace(tmp, dest)
-        except BaseException:
-            if os.path.exists(tmp):
-                os.remove(tmp)
-            raise
-        return dest
+        for attempt in range(3):
+            try:
+                with self._request(self._url(rel)) as resp, open(tmp, "wb") as fh:
+                    shutil.copyfileobj(resp, fh, 1024 * 1024)
+                os.replace(tmp, dest)
+                return dest
+            except BaseException:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+                if attempt == 2:
+                    raise
+                time.sleep(5)
 
     def list(self, rel=""):
         base = f"{self.prefix}/{rel}".strip("/")

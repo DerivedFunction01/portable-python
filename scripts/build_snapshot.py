@@ -61,12 +61,18 @@ def partition(archive_path, out_dir, chunk_size):
     os.remove(dest)
     return result["manifest"]
 
+def _packages(args):
+    return args.packages if args.packages else list(DEMO_PACKAGES)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="build_snapshot")
     parser.add_argument("--out", required=True, help="prefix directory (holds current.json and <snapshot_id>/)")
     parser.add_argument("--work", default=None, help="download/build cache (default: <out>/.build-work)")
     parser.add_argument("--chunk-size", type=int, default=8 * 1024 * 1024)
     parser.add_argument("--snapshot-id", default=None)
+    parser.add_argument("--packages", action="append", default=None, help="package spec (repeatable); default: the demo package")
+    parser.add_argument("--bundle-id", default=None, help="override the bundle_id from bundle.example.json")
     args = parser.parse_args(argv)
     out = os.path.abspath(args.out)
     work = os.path.abspath(args.work) if args.work else os.path.join(out, ".build-work")
@@ -103,28 +109,49 @@ def main(argv=None):
                 os.makedirs(os.path.dirname(uv_windows_bin), exist_ok=True)
                 shutil.copy2(os.path.join(dirpath, "uv.exe"), uv_windows_bin)
 
+    wanted = _packages(args) + [f"pip=={PIP_VERSION}"]
+    uv_platform = {"linux-x86_64": "x86_64-manylinux_2_28", "windows-x86_64": "x86_64-pc-windows-msvc"}
+    plat_args = {
+        "linux-x86_64": ["--platform", "manylinux_2_28_x86_64", "--platform", "manylinux_2_17_x86_64",
+                         "--platform", "manylinux2014_x86_64", "--platform", "manylinux1_x86_64",
+                         "--platform", "linux_x86_64"],
+        "windows-x86_64": ["--platform", "win_amd64"],
+    }
     wheel_src = os.path.join(work, "wheels")
     os.makedirs(wheel_src, exist_ok=True)
-    wanted = DEMO_PACKAGES + [f"pip=={PIP_VERSION}"]
-    if not all(any(f.startswith(p.split("==")[0].replace("-", "_") + "-") or f.startswith(p.split("==")[0] + "-")
-                   for f in os.listdir(wheel_src)) for p in wanted):
-        subprocess.run([sys.executable, "-m", "pip", "download", "--no-deps", "-d", wheel_src] + wanted,
-                       check=True, capture_output=True, text=True)
-    wheels = sorted(f for f in os.listdir(wheel_src) if f.endswith(".whl"))
-    wheel_hashes = {}
-    entries = []
-    for name in wheels:
-        digest = sha256_file(os.path.join(wheel_src, name))
-        wheel_hashes[name] = digest
-        dist, version = name.split("-")[:2]
-        entries.append((dist.replace("_", "-"), version, digest))
-    lock_text = "".join(f"{n}=={v} \\\n    --hash=sha256:{h}\n" for n, v, h in sorted(entries))
+    req_in = os.path.join(work, "requirements.in")
+    with open(req_in, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(wanted) + "\n")
+    all_entries = {}
     lock_hashes = {}
     for plat in ("linux-x86_64", "windows-x86_64"):
+        compiled = subprocess.run([uv_linux_bin, "pip", "compile", req_in, "--python-version", "3.12",
+                                   "--python-platform", uv_platform[plat], "--generate-hashes",
+                                   "--no-header", "--no-annotate", "--quiet"],
+                                  check=True, capture_output=True, text=True).stdout
         lock_path = os.path.join(snap, "locks", f"requirements-{plat}.lock")
         with open(lock_path, "w", encoding="utf-8") as fh:
-            fh.write(lock_text)
+            fh.write(compiled)
         lock_hashes[plat] = sha256_file(lock_path)
+        pins = []
+        for line in compiled.splitlines():
+            line = line.strip()
+            if "==" in line and not line.startswith(("--hash", "#")):
+                pins.append(line.split("\\")[0].split(";")[0].strip())
+        dest = os.path.join(work, f"wheels-{plat}")
+        os.makedirs(dest, exist_ok=True)
+        if not os.listdir(dest):
+            subprocess.run([sys.executable, "-m", "pip", "download", "-d", dest, "--no-deps",
+                            "--python-version", "3.12", "--abi", "cp312", "--abi", "abi3",
+                            "--only-binary=:all:"] + plat_args[plat] + pins,
+                           check=True, capture_output=True, text=True)
+        for name in sorted(f for f in os.listdir(dest) if f.endswith(".whl")):
+            shutil.copy2(os.path.join(dest, name), os.path.join(wheel_src, name))
+            digest = sha256_file(os.path.join(dest, name))
+            dist, version = name.split("-")[:2]
+            all_entries[name] = (dist.replace("_", "-"), version, digest)
+    wheels = sorted(all_entries)
+    entries = sorted(all_entries.values())
     wheelhouse_zip = os.path.join(work, "wheelhouse-core-py312.zip")
     with zipfile.ZipFile(wheelhouse_zip, "w", zipfile.ZIP_DEFLATED) as zf:
         for name in wheels:
@@ -148,6 +175,8 @@ def main(argv=None):
     with open(os.path.join(ROOT, "bundle.example.json"), "r", encoding="utf-8") as fh:
         bundle = json.load(fh)
     bundle["snapshot_id"] = snapshot_id
+    if args.bundle_id:
+        bundle["bundle_id"] = args.bundle_id
     bundle["runtime"]["targets"]["linux-x86_64"]["sha256"] = hashes["runtime_linux"]
     bundle["runtime"]["targets"]["windows-x86_64"]["sha256"] = hashes["runtime_windows"]
     bundle["uv"]["targets"]["linux-x86_64"]["sha256"] = hashes["uv_linux"]

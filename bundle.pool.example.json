@@ -1,0 +1,278 @@
+{
+  "adapters": {
+    "hf_mirror_source": {
+      "auth_mode": "token_env_ref",
+      "integrity": {
+        "algorithm": "sha256",
+        "required": true
+      },
+      "options": {
+        "pool": true,
+        "token_var": "HF_READ_TOKEN"
+      },
+      "partitioned": true,
+      "role": "source",
+      "type": "hf_bucket",
+      "uri": "hf://buckets/example-org/portable-python-pool"
+    },
+    "runtime_linux_tarball": {
+      "auth_mode": "none",
+      "integrity": {
+        "algorithm": "sha256",
+        "manifest_path": "artifacts/cpython-3.12.8+20250106-x86_64-unknown-linux-gnu-install_only.tar.gz.parts.json",
+        "required": true
+      },
+      "options": {
+        "compression": "gzip",
+        "strip_components": 1
+      },
+      "partitioned": true,
+      "path": "pool/runtimes/cpython-3.12.8+20250106-x86_64-unknown-linux-gnu-install_only.tar.gz",
+      "role": "source",
+      "type": "local_tarball"
+    },
+    "runtime_windows_zip": {
+      "auth_mode": "none",
+      "integrity": {
+        "algorithm": "sha256",
+        "manifest_path": "artifacts/cpython-3.12.8+20250106-x86_64-pc-windows-msvc-install_only.zip.parts.json",
+        "required": true
+      },
+      "options": {
+        "extract_mode": "safe-no-traversal"
+      },
+      "partitioned": true,
+      "path": "pool/runtimes/cpython-3.12.8+20250106-x86_64-pc-windows-msvc-install_only.zip",
+      "role": "source",
+      "type": "local_zip"
+    },
+    "user_install_dir": {
+      "auth_mode": "none",
+      "integrity": {
+        "algorithm": "sha256",
+        "required": false
+      },
+      "options": {
+        "create_if_missing": true,
+        "require_non_admin": true,
+        "windows_path_override": "{LOCALAPPDATA}/portable-python/py312-core"
+      },
+      "partitioned": false,
+      "path": "{user_home}/.local/portable-python/py312-core",
+      "role": "destination",
+      "type": "directory"
+    },
+    "uv_linux_bin": {
+      "auth_mode": "none",
+      "integrity": {
+        "algorithm": "sha256",
+        "required": true
+      },
+      "options": {
+        "chmod": "0755"
+      },
+      "partitioned": false,
+      "path": "pool/uv/linux-x86_64/uv",
+      "role": "source",
+      "type": "executable"
+    },
+    "uv_windows_bin": {
+      "auth_mode": "none",
+      "integrity": {
+        "algorithm": "sha256",
+        "required": true
+      },
+      "options": {},
+      "partitioned": false,
+      "path": "pool/uv/windows-x86_64/uv.exe",
+      "role": "source",
+      "type": "executable"
+    },
+    "wheelhouse_local_zip": {
+      "auth_mode": "none",
+      "integrity": {
+        "algorithm": "sha256",
+        "manifest_path": "cache/wheelhouse-core-py312.zip.parts.json",
+        "required": true
+      },
+      "options": {
+        "verify_wheel_hashes": true
+      },
+      "partitioned": true,
+      "path": "cache/wheelhouse-core-py312.zip",
+      "role": "source",
+      "type": "local_zip"
+    }
+  },
+  "bundle_id": "portable-py312-pool-example",
+  "cache_policy": {
+    "eviction_policy": "strict-pinned-only",
+    "max_cache_size_mb": 4096,
+    "min_free_disk_mb": 1024,
+    "prefill_mode": "offline-prefilled",
+    "uv_cache_dir": "{install_root}/cache/uv",
+    "wheelhouse_dir": "{install_root}/cache/wheelhouse"
+  },
+  "description": "Offline-first user-level Portable Python 3.12 starter bundle for Linux and Windows with immutable snapshot lifecycle, local instance lifecycle, self-tuned chunk sizing, and pluggable adapters.",
+  "install_policy": {
+    "allow_downgrade": false,
+    "instance_root_pattern": "{root}/instances/{bundle_id}/{snapshot_id}/",
+    "keep_previous_instances": 2,
+    "mutate_global_path": false,
+    "on_conflict": "side_by_side",
+    "on_tracked_drift": "warn_and_preserve",
+    "override_layer": [
+      "base_bundle",
+      "profile_override",
+      "machine_override",
+      "cli_flags",
+      "runtime_vars"
+    ],
+    "pointer_name": "current",
+    "preserve_user_data_dirs": [
+      "user_data",
+      "notebooks",
+      "local_venvs"
+    ],
+    "purge_data_default": false,
+    "stale_lock_ttl_seconds": 1800,
+    "state_file": ".install-state.json",
+    "uninstall_behavior": "refuse_if_active_or_locked"
+  },
+  "install_routes": [
+    {
+      "destination": "user_install_dir",
+      "enabled": true,
+      "route_id": "wheelhouse_to_user",
+      "source": "wheelhouse_local_zip"
+    },
+    {
+      "destination": "user_install_dir",
+      "enabled": false,
+      "route_id": "hf_fallback_to_user",
+      "source": "hf_mirror_source"
+    }
+  ],
+  "lifecycle": {
+    "anonymous_read_fallback": true,
+    "immutable_snapshots": true,
+    "min_free_bytes": 1073741824,
+    "mirror_priority": [
+      "wheelhouse_local_zip",
+      "hf_mirror_source"
+    ],
+    "namespace_pattern": "{bucket}/{profile}/{os}-{arch}/py{py_ver}/{snapshot_id}/",
+    "peak_disk_multiplier": 3.0,
+    "pointer_file": "current.json",
+    "retention_keep": 3,
+    "rollback_to": null,
+    "staging_prefix": "_staging/",
+    "status": "active",
+    "tombstone_reason": null
+  },
+  "lockfiles": {
+    "hash_pinned": true,
+    "per_platform": {
+      "linux-x86_64": {
+        "format": "requirements-lock-txt",
+        "path": "locks/requirements-linux-x86_64.lock",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "windows-x86_64": {
+        "format": "requirements-lock-txt",
+        "path": "locks/requirements-windows-x86_64.lock",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    }
+  },
+  "network_policy": {
+    "allow_internet": false,
+    "allowed_hosts": [
+      "huggingface.co",
+      "github.com",
+      "pypi.org",
+      "files.pythonhosted.org"
+    ],
+    "max_retries": 2,
+    "offline_default": true,
+    "timeout_seconds": 30
+  },
+  "partition_policy": {
+    "adapter_limit_bytes": null,
+    "atomic_reassembly": true,
+    "chunk_name_pattern": "{name}.part{index:04d}",
+    "chunk_size_mode": "auto",
+    "default_chunk_size_bytes": 52428800,
+    "fixed_chunk_size_bytes": null,
+    "full_hash_algo": "sha256",
+    "manifest_suffix": ".parts.json",
+    "max_chunk_size_bytes": 536870912,
+    "max_parts": 500,
+    "min_chunk_size_bytes": 1048576,
+    "part_hash_algo": "sha256",
+    "rollback_on_mismatch": true
+  },
+  "pip_fallback": {
+    "enabled": true,
+    "pip_version": "24.3.1",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "wheel_adapter": "wheelhouse_local_zip"
+  },
+  "platforms": [
+    "linux-x86_64",
+    "windows-x86_64"
+  ],
+  "pool": {
+    "bucket_uri": "hf://buckets/example-org/portable-python-pool",
+    "wheels": {
+      "linux-x86_64": [
+        {
+          "path": "pool/wheels/packaging-24.2-py3-none-any.whl",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "windows-x86_64": [
+        {
+          "path": "pool/wheels/packaging-24.2-py3-none-any.whl",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ]
+    }
+  },
+  "runtime": {
+    "install_scope": "user-level-no-admin",
+    "provider": "astral-python-build-standalone",
+    "python_version": "3.12.8",
+    "release_tag": "20250106",
+    "targets": {
+      "linux-x86_64": {
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "source_adapter": "runtime_linux_tarball",
+        "unpack_subdir": "runtime/linux-x86_64/python"
+      },
+      "windows-x86_64": {
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "source_adapter": "runtime_windows_zip",
+        "unpack_subdir": "runtime/windows-x86_64/python"
+      }
+    }
+  },
+  "schema_version": "1.4.0",
+  "snapshot_id": "20261226T2010Z-r1",
+  "uv": {
+    "binary_mode": "static-single-binary",
+    "targets": {
+      "linux-x86_64": {
+        "binary_name": "uv",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "source_adapter": "uv_linux_bin"
+      },
+      "windows-x86_64": {
+        "binary_name": "uv.exe",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "source_adapter": "uv_windows_bin"
+      }
+    },
+    "version": "0.5.20"
+  }
+}

@@ -29,6 +29,39 @@ class TestConfigLoader(unittest.TestCase):
         self.assertEqual(bundle["schema_version"], "1.3.0")
         self.assertEqual(len(bundle.adapters), 7)
 
+    def test_pool_example_loads(self):
+        bundle = config_loader.load_config(os.path.join(ROOT, "bundle.pool.example.json"))
+        self.assertEqual(bundle["schema_version"], "1.4.0")
+        self.assertIn("linux-x86_64", bundle["pool"]["wheels"])
+
+    def test_pool_requires_140(self):
+        data = example()
+        data["pool"] = {"bucket_uri": "hf://buckets/example-org/pool",
+                        "wheels": {"linux-x86_64": [], "windows-x86_64": []}}
+        with self.assertRaises(config_loader.ConfigError):
+            load_data(data)
+
+    def test_140_requires_pool(self):
+        with open(os.path.join(ROOT, "bundle.pool.example.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        del data["pool"]
+        with self.assertRaises(config_loader.ConfigError):
+            load_data(data)
+
+    def test_pool_missing_platform_fails(self):
+        with open(os.path.join(ROOT, "bundle.pool.example.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        del data["pool"]["wheels"]["windows-x86_64"]
+        with self.assertRaises(config_loader.ConfigError):
+            load_data(data)
+
+    def test_pool_duplicate_wheel_fails(self):
+        with open(os.path.join(ROOT, "bundle.pool.example.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        data["pool"]["wheels"]["linux-x86_64"] *= 2
+        with self.assertRaises(config_loader.ConfigError):
+            load_data(data)
+
     def test_missing_adapter_ref_fails(self):
         data = example()
         data["runtime"]["targets"]["linux-x86_64"]["source_adapter"] = "nope"

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -23,9 +24,12 @@ def main(argv=None):
     parser.add_argument("--prefix-dir", required=True)
     parser.add_argument("--bucket", required=True, help="namespace/name")
     parser.add_argument("--prefix", required=True, help="e.g. core/linux-x86_64/py312")
-    parser.add_argument("--hf", default=os.path.expanduser("~/workspace/duckdb-fix-venv/bin/hf"))
+    parser.add_argument("--hf", default=os.environ.get("HF_CLI") or shutil.which("hf"))
     parser.add_argument("--token-file", default=os.environ.get("HF_TOKEN_FILE"))
     args = parser.parse_args(argv)
+    if not args.hf:
+        print("hf CLI not found: pass --hf or set HF_CLI", file=sys.stderr)
+        return 2
     env = dict(os.environ)
     if args.token_file:
         with open(os.path.expanduser(args.token_file), "r", encoding="utf-8") as fh:

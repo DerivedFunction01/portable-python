@@ -9,6 +9,7 @@ param(
   [string]$Platform = "windows-x86_64"
 )
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 if (-not $Bucket -and -not $SourceDir) { throw "one of -Bucket or -SourceDir is required" }
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
@@ -22,8 +23,17 @@ $headers = @{}
 if ($env:HF_TOKEN) { $headers["Authorization"] = "Bearer $env:HF_TOKEN" }
 
 function Fetch([string]$Rel, [string]$Dest) {
-  if ($SourceDir) { Copy-Item (Join-Path $SourceDir $Rel) $Dest }
-  else { Invoke-WebRequest -Uri "$baseUrl/$Rel" -Headers $headers -OutFile $Dest }
+  if ($SourceDir) { Copy-Item (Join-Path $SourceDir $Rel) $Dest; return }
+  for ($attempt = 1; $attempt -le 3; $attempt++) {
+    try {
+      Invoke-WebRequest -Uri "$baseUrl/$Rel" -Headers $headers -OutFile $Dest -TimeoutSec 300
+      return
+    } catch {
+      if ($attempt -eq 3) { throw }
+      Remove-Item $Dest -Force -ErrorAction SilentlyContinue
+      Start-Sleep -Seconds 5
+    }
+  }
 }
 
 $work = Join-Path $Root "_bootstrap"

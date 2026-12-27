@@ -28,8 +28,8 @@ class TestBundleExample(unittest.TestCase):
         self.assertLessEqual(set(self.example), props)
 
     def test_schema_version_const(self):
-        const = self.schema["properties"]["schema_version"]["const"]
-        self.assertEqual(self.example["schema_version"], const)
+        versions = self.schema["properties"]["schema_version"]["enum"]
+        self.assertIn(self.example["schema_version"], versions)
 
     def test_adapter_cross_references_resolve(self):
         adapters = set(self.example["adapters"])

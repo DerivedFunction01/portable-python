@@ -154,7 +154,32 @@ def load_config(path, schema_path=None):
     bundle = Bundle(data, path)
     _check_cross_references(bundle)
     _check_invariants(bundle)
+    _check_pool(bundle)
     return bundle
+
+def _check_pool(bundle):
+    pool = bundle.get("pool")
+    if bundle["schema_version"] == "1.4.0":
+        if pool is None:
+            raise ConfigError("schema 1.4.0 requires a pool section")
+    elif pool is not None:
+        raise ConfigError(f"pool section requires schema 1.4.0, got {bundle['schema_version']}")
+    if pool is None:
+        for aid, a in bundle.adapters.items():
+            if str(a.get("path", "")).startswith("pool/"):
+                raise ConfigError(f"adapter {aid}: pool path without a pool section")
+        return
+    wheels = pool["wheels"]
+    for platform in bundle["platforms"]:
+        if platform not in wheels:
+            raise ConfigError(f"pool.wheels has no entry for platform {platform!r}")
+        paths = [w["path"] for w in wheels[platform]]
+        if len(paths) != len(set(paths)):
+            raise ConfigError(f"pool.wheels.{platform}: duplicate wheel paths")
+    pooled = [aid for aid, a in bundle.adapters.items()
+              if a.get("type") == "hf_bucket" and a.get("options", {}).get("pool") is True]
+    if not pooled:
+        raise ConfigError("pool bundle needs an hf_bucket adapter with options.pool true")
 
 def _check_cross_references(bundle):
     adapters = bundle.adapters
@@ -194,7 +219,8 @@ def _check_invariants(bundle):
     if not (pp["min_chunk_size_bytes"] <= pp["default_chunk_size_bytes"] <= pp["max_chunk_size_bytes"]):
         raise ConfigError("partition chunk bounds are inconsistent")
 
-_ADMIN_PREFIXES = ("/usr", "/etc", "/opt", "/var", "/bin", "/sbin", "c:\\windows", "c:\\program files")
+_ADMIN_PREFIXES = tuple("/" + p for p in ("usr", "etc", "opt", "var", "bin", "sbin")) + (
+    "c:" + chr(92) + "windows", "c:" + chr(92) + "program files")
 
 def preflight(bundle, dest_dir, archive_bytes=0):
     """Free-disk and destination checks. Raises ConfigError before any write."""
