@@ -5,6 +5,60 @@ per scanner: its mechanism, its target-supplied data contract, and,
 for scanners lifted or adapted from a programme gate, the adaptation
 statement (what the generic form keeps, what it drops as domain).
 
+## The register contract
+
+The corpus states the rule (docs/supervision-rules.md,
+Gates: findings are cured at detection, never carried
+as debt). Its consequence for target-supplied data is
+the contract every scanner below stands under: a data
+file declares population, vocabulary, and form, and no
+data file records a measured instance of a convicted
+class and passes it at that face. Exact-count
+allowances and shrink-only baselines are the retired
+forms of that defect; a scanner whose data contract
+carries one is defective in form, and the cure retires
+the form rather than lowering the face.
+
+## The biome leg and the gate tree's lint contract
+
+The runner carries one lint leg beside its scanner
+legs: a target carrying a biome contract (a biome.json
+at its root and the pinned binary in its node_modules)
+is linted whole-tree by that contract, PASS only on
+exit code 0, warnings riding as notices; a target
+carrying neither has no biome leg. The binary is the
+target's own, never a global install.
+
+The gate tree's own lint contract is the overrides
+entry below, which every biome-carrying target applies
+verbatim to its own biome.json (the config file is the
+repo's own; the entry's text is the machinery's). The
+two rules it disables are the machinery's legitimate
+idioms: assignment inside a global regex's exec loop,
+and control characters in the population module's
+line-boundary regex, whose subject is control
+characters.
+
+```json
+"overrides": [
+  {
+    "includes": ["tools/gate/**"],
+    "linter": {
+      "rules": {
+        "suspicious": {
+          "noAssignInExpressions": "off",
+          "noControlCharactersInRegex": "off"
+        }
+      }
+    }
+  }
+]
+```
+
+Per-site classes narrower than a rule (a literal that
+is test data, a deliberate RegExp construction) ride
+biome-ignore comments at the site, never this entry.
+
 ## asset-detail
 
 Scanner: asset-detail
@@ -170,6 +224,130 @@ pack manifests) — the census's ruling is that the pack-manifest
 scope does not cross; the generic form scans the roots the
 target declares, defaulting to src/. The PROV-STAND-IN rule id
 and its provenance citation are the tracker's programme record.
+
+## reference-resolution
+
+Scanner: reference-resolution
+Rule: REFERENCE-RESOLUTION
+
+Mechanism: a programme's referencing surface (a payload, a
+schedule set) names anchors (machinery names, state names,
+capability identifiers) that its repo documents are supposed
+to carry. When the documents drop or rename an anchor and the
+surface keeps naming it, the reference dangles in silence:
+the surface dispatches against machinery no text stands
+behind. The scanner extracts the anchors a target declares
+(by pattern, and by an explicit name list for shapes a pattern
+cannot see) from the declared surface files and roots, and
+convicts every anchor the declared doc population does not
+carry, at the anchor's first surface site. An anchor carried
+by any document in the population resolves. The reverse
+direction (a document naming machinery no surface uses) is a
+census matter, not this leg's conviction.
+
+The same leg carries the code-ward direction as verb parity:
+a surface can mandate a CLI verb (`tool.py <verb>`) that the
+tool's own source does not define, and that reference dangles
+against code rather than docs. A target declares verb surfaces
+in the same data file: the tool, the files or roots whose
+mandates are read, a mandate pattern whose first capture group
+is the verb, and a verb pattern whose first capture group is
+a verb the tool's source defines (the argparse `add_parser`
+form is the common case). A mandated verb with no definition
+in the tool's source is convicted at its mandate site; an
+unreadable declared tool fails closed.
+
+The same leg carries a third direction as value parity: a
+dispatch surface names filter values (a priority class list)
+that select from a register, and a value matching no row of
+that register selects nothing in silence. A target declares
+value parity in the same data file: the surface files or
+roots, a pattern whose first capture group is a filter value,
+the register file (JSON array or JSONL rows), and the field
+the values select by. A named value with no populated row
+under that field is convicted at its surface site; an
+unreadable declared register fails closed.
+
+Data (target-supplied, tools/gate/data/reference-resolution.json):
+  { "surface_files": [],
+    "surface_roots": [],
+    "surface_extensions": [".json", ".md", ".txt"],
+    "doc_roots": ["docs"],
+    "doc_extensions": [".md", ".txt"],
+    "anchor_pattern": "\\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\\b",
+    "anchor_names": [],
+    "ignore": [],
+    "verb_surfaces": [],
+    "value_parity": [] }
+Defaults are as shown; a data file overrides any subset. A
+target with no data file declares no surface and the leg
+stands idle; a data file whose declared surface holds no
+files fails closed. Unreadable files in either population are
+skipped with a notice, never a crash.
+
+## register-population
+
+Scanner: register-population
+Rule: REGISTER-POPULATION
+
+Mechanism: a register's selection key is the field its
+consumers select by. A key populated on a minority of rows
+makes selection a partial mechanism in silence: consumers
+filter on a key most rows do not carry, and the unpopulated
+rows are unreachable by the selection that governs them. The
+scanner reads each declared register (a JSON array or JSONL
+rows) and convicts a declared key whose populated share of
+rows stands under its declared minimum (default: every row).
+The declaration is the schema's population duty made
+checkable: a register that lawfully stands partially
+populated declares its share and carries the selection
+behaviour over unpopulated rows on its own face, under the
+register contract in the governance skill.
+
+Data (target-supplied, tools/gate/data/register-population.json):
+  { "registers": [{ "file": "ledger.jsonl", "key": "owner",
+                    "min_share": 1 }] }
+A target with no data file declares no registers and the leg
+stands idle; a declared register that cannot be read or
+parsed fails closed.
+
+## test-live-seams
+
+Scanner: test-live-seams
+Rule: TEST-LIVE-SEAMS
+
+Mechanism: tests run offline and isolated, on fakes: no real
+sleeps, no live servers, no socket connects, no network
+calls. A live seam inside a test source makes the suite's
+verdict depend on timing, ports, and the network, and the
+failure surfaces as flakiness rather than as a named defect.
+The scanner reads the repo's test sources (files named as
+tests: a test_ prefix, a _test or .test or .spec suffix, or
+conftest.py, anywhere in the tree outside the gate's own
+tree, runtime state, and any served directory) and convicts
+each hit of four classes: real-sleep (a sleep call in a
+Python test), live-server (a live HTTP server class, its
+serve call, or a server factory), socket-connect (a socket
+construction, a connection factory, or a connect call in a
+file that works with sockets), and network-call (a urlopen
+or fetch call). Helper files a suite invokes as tools are
+not test sources by name and stand outside the population;
+a suite that keeps test logic in a helper-named file
+declares it in the data file's extra_files. Live-requiring
+tests belong to a named tooling layer: a directory named
+served is that layer's home and stands outside the
+population.
+
+Data (target-supplied, tools/gate/data/test-live-seams.json):
+  { "extra_files": [] }
+The data file declares population only, under the
+register contract above: every hit in the population
+convicts individually, and no allowance form stands. A
+specimen string a scanner test feeds its subject is
+carried as data the test reads, outside the population.
+A target with no data file declares no extra files. An
+unreadable test source is skipped with a notice, never
+a crash.
 
 ## adapter-sniff
 
@@ -342,7 +520,25 @@ file. STARTER_DENYLIST_FILE wins, never falling back;
 else the default under var/config/ applies when present.
 No list, no findings; matching is the shared semantics:
 a line matches when it contains a provisioned literal in
-any case variant of either side.
+any case variant of either side. Scope, on the leg's
+face: the whole tracked surface against the
+personal-literal class only; the tracked-code class is
+the programme_tokens leg's, and a clean result here is a
+clean literal leg, never a clean tree.
+
+## programme_tokens
+
+Programme-token scanner (Node twin of the Python
+registry's programme_tokens scanner): programme contract
+tokens (env prefixes, input names, state homes) from an
+untracked file. STARTER_PROGRAMME_TOKENS_FILE wins,
+never falling back; else the default under var/config/
+applies when present. No inventory, no findings; matching
+is exact containment, never case-folded. Scope, on the
+leg's face: the tracked text surface entire, against the
+provisioned token inventory; combination content that
+names no token is the census population's surface, not
+this leg's.
 
 ## living_dates
 
