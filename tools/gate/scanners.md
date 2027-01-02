@@ -64,17 +64,23 @@ as the starter's config below excludes the gate's.
 ]
 ```
 
-The starter carries the contract for its own gate
-tree: a root biome.json holding the formatter
+The starter carries the contract for its own synced
+trees: a root biome.json holding the formatter
 settings the carriers run (space, 2, width 100, with
 the JavaScript formatter form), its includes scoped
-to the gate tree minus its fixtures, and the
-overrides entry above. The pinned binary is planted
-untracked under var/ and linked as the root
+to the trees the sync carries in biome's formats
+(the gate tree and the skills tree) minus the gate
+fixtures, and the overrides entry above. A skill's
+fixtures stand inside the population: carriers
+measure them where they land, and their formatting
+is whitespace-only. The gate fixtures stand outside
+as specimens, whose byte form is the scanner data
+the fixtures exist to carry. The pinned binary is
+planted untracked under var/ and linked as the root
 node_modules, so the biome leg runs in the starter
-itself: a gate file is measured under the contract
-before it syncs, and a landing that adds or edits a
-gate file runs the leg in the starter as part of its
+itself: a synced file is measured under the contract
+before it syncs, and a landing that adds or edits
+one runs the leg in the starter as part of its
 proof. A file that reaches a carrier misformatted is
 a starter-side defect of this contract, cured here,
 never re-cured per sync.
