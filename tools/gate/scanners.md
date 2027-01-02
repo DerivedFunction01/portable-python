@@ -540,6 +540,60 @@ provisioned token inventory; combination content that
 names no token is the census population's surface, not
 this leg's.
 
+## artifact_annotation
+
+Artifact-annotation scanner (Node twin of the Python
+registry's artifact_annotation scanner): in tracked
+HTML, an annotation-marked element carrying
+sentence-form prose is explanation rendered with the
+artifact, barred by the mockup-approval standard.
+Marked means a `figcaption` element, or an element
+whose class or id tokens include caption, annotation,
+explainer, commentary, note, or hint. The bar is 10
+words of visible text: a label naming what the
+artifact shows passes; a sentence explaining it
+convicts. The Node extraction reads to the first
+matching close tag, so a marked element nesting its
+own tag stands outside the stated bound; unmarked
+prose is the critic's census class, not this leg's.
+
+The bar and the class set are measured, not picked
+(a prose-guard trial over a programme's app surfaces,
+handover export, and artifact home, run from the
+owning spec seat; its tables stand in the trial
+report): over the app's authored surfaces the marked
+population is a handful of elements, none near the
+bar, silent at it; over the artifact home the marked
+population at the bar is annotation in character down
+the list (wiring explanations standing in note
+elements, screenshot descriptions standing in
+captions), and the owner's flagged instance of the
+class ran about 60 words, already too much.
+Paragraphs stand outside the class, on a corrected
+ground. The trial first read the app's paragraph hits
+as prose doing its job; the owner's frontend-text
+ruling re-prices that reading: a frontend string
+defaults to not existing, explainer text belongs to
+articles, and a fact an element already carries is
+not also written out. Priced against that ruling, the
+app's paragraph hits at 15 words and over split: a
+minority are explainer or meta text the ruling
+convicts (narration about the surface itself, its
+data source, its demo behaviour, a teaching rail
+narrating its own state), and the rest are the flow's
+own task-necessary status, instruction, and error
+text, with the convicted lines standing shorter than
+some legitimate ones. A length bar cannot draw the
+ruling's line, so the gate exclusion stands on that
+ground, not on a clearance: paragraph prose in
+frontends and on artifacts is priced string by string
+by the critic's census under the ruling, and the
+trial's hits stand as census evidence for the owning
+seat. The leg gates repo surfaces; an artifact folder
+outside a repo is measured by running the same leg
+against the folder as root, and stands under the
+authoring rule, not under a gate.
+
 ## living_dates
 
 Living-dates scanner (Node twin of the Python
