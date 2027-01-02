@@ -9,7 +9,7 @@ import { formatResult, makeFinding, runScannerCli, withTempDir, writeFile } from
 import { relPosix, walkTracked } from "../population.mjs";
 
 const WORD_BAR = 10;
-const TOKENS = new Set(["caption", "annotation", "explainer", "commentary"]);
+const TOKENS = new Set(["caption", "annotation", "explainer", "commentary", "note", "hint"]);
 const OPEN_RE = /<([a-zA-Z][\w-]*)((?:\s[^>]*)?)>/g;
 
 function attrTokens(attrs) {
@@ -118,6 +118,10 @@ function selfTest() {
   withTempDir("artifact-annotation-", (dir) => {
     writeFile(dir, "a.html", `<p class="annotation">Short note.</p>\n`);
     expect(scan(dir).verdict === "PASS", "a short annotation passes");
+  });
+  withTempDir("artifact-annotation-", (dir) => {
+    writeFile(dir, "a.html", `<aside class="note">${prose}</aside>\n`);
+    expect(scan(dir).errors === 1, "a note-class element convicts");
   });
   return ok;
 }
