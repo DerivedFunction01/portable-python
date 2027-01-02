@@ -9,6 +9,7 @@ import { formatResult, makeFinding, runScannerCli, withTempDir, writeFile } from
 import { relPosix, walkTracked } from "../population.mjs";
 
 const WORD_BAR = 10;
+const CONFIG_REL = "tools/gate/scanner-config.json";
 const TOKENS = new Set(["caption", "annotation", "explainer", "commentary", "note", "hint"]);
 const OPEN_RE = /<([a-zA-Z][\w-]*)((?:\s[^>]*)?)>/g;
 
@@ -57,7 +58,22 @@ function markedElements(text) {
   return hits;
 }
 
+// The configured bar from the tracked scanner-config
+// file; an absent file, key, or invalid value reads
+// as the default, never as off.
+function wordBar(root) {
+  try {
+    const data = JSON.parse(fs.readFileSync(path.join(root, CONFIG_REL), "utf8"));
+    const value = data?.artifact_annotation?.word_bar;
+    if (Number.isInteger(value) && value > 0) return value;
+  } catch {
+    return WORD_BAR;
+  }
+  return WORD_BAR;
+}
+
 export function scan(root) {
+  const bar = wordBar(root);
   const files = walkTracked(root, [".html"]);
   const findings = [];
   for (const p of files) {
@@ -68,7 +84,7 @@ export function scan(root) {
       continue;
     }
     for (const hit of markedElements(text)) {
-      if (hit.words >= WORD_BAR) {
+      if (hit.words >= bar) {
         findings.push(
           makeFinding({
             rule: "artifact_annotation/caption-prose",
@@ -84,7 +100,7 @@ export function scan(root) {
   }
   return formatResult({
     name: "artifact_annotation",
-    population: { files: files.length },
+    population: { files: files.length, bar },
     findings,
   });
 }
@@ -122,6 +138,17 @@ function selfTest() {
   withTempDir("artifact-annotation-", (dir) => {
     writeFile(dir, "a.html", `<aside class="note">${prose}</aside>\n`);
     expect(scan(dir).errors === 1, "a note-class element convicts");
+  });
+  const mid = "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen.";
+  withTempDir("artifact-annotation-", (dir) => {
+    writeFile(dir, "tools/gate/scanner-config.json", JSON.stringify({ artifact_annotation: { word_bar: 20 } }));
+    writeFile(dir, "a.html", `<figcaption>${mid}</figcaption>\n`);
+    expect(scan(dir).verdict === "PASS", "a configured bar of 20 passes a 15-word caption");
+  });
+  withTempDir("artifact-annotation-", (dir) => {
+    writeFile(dir, "tools/gate/scanner-config.json", JSON.stringify({ artifact_annotation: { word_bar: 0 } }));
+    writeFile(dir, "a.html", `<figcaption>${mid}</figcaption>\n`);
+    expect(scan(dir).errors === 1, "an invalid configured value reads as the default");
   });
   return ok;
 }
