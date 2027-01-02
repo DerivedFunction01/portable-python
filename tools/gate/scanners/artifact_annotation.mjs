@@ -33,7 +33,10 @@ function isMarked(tag, attrs) {
 }
 
 function wordCount(inner) {
-  const text = inner.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const text = inner
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   return text === "" ? 0 : text.split(" ").length;
 }
 
@@ -139,14 +142,23 @@ function selfTest() {
     writeFile(dir, "a.html", `<aside class="note">${prose}</aside>\n`);
     expect(scan(dir).errors === 1, "a note-class element convicts");
   });
-  const mid = "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen.";
+  const mid =
+    "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen.";
   withTempDir("artifact-annotation-", (dir) => {
-    writeFile(dir, "tools/gate/scanner-config.json", JSON.stringify({ artifact_annotation: { word_bar: 20 } }));
+    writeFile(
+      dir,
+      "tools/gate/scanner-config.json",
+      JSON.stringify({ artifact_annotation: { word_bar: 20 } }),
+    );
     writeFile(dir, "a.html", `<figcaption>${mid}</figcaption>\n`);
     expect(scan(dir).verdict === "PASS", "a configured bar of 20 passes a 15-word caption");
   });
   withTempDir("artifact-annotation-", (dir) => {
-    writeFile(dir, "tools/gate/scanner-config.json", JSON.stringify({ artifact_annotation: { word_bar: 0 } }));
+    writeFile(
+      dir,
+      "tools/gate/scanner-config.json",
+      JSON.stringify({ artifact_annotation: { word_bar: 0 } }),
+    );
     writeFile(dir, "a.html", `<figcaption>${mid}</figcaption>\n`);
     expect(scan(dir).errors === 1, "an invalid configured value reads as the default");
   });

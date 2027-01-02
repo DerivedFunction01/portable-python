@@ -37,7 +37,13 @@ two rules it disables are the machinery's legitimate
 idioms: assignment inside a global regex's exec loop,
 and control characters in the population module's
 line-boundary regex, whose subject is control
-characters.
+characters. One further rule stands at info severity:
+useTemplate is the contract's information class, read
+and never fatal, so the leg's error-on-warnings
+invocation does not promote it. Specimen and fixture
+trees stand outside the contract's population: a
+target excludes its own fixture paths from its config,
+as the starter's config below excludes the gate's.
 
 ```json
 "overrides": [
@@ -48,12 +54,30 @@ characters.
         "suspicious": {
           "noAssignInExpressions": "off",
           "noControlCharactersInRegex": "off"
+        },
+        "style": {
+          "useTemplate": "info"
         }
       }
     }
   }
 ]
 ```
+
+The starter carries the contract for its own gate
+tree: a root biome.json holding the formatter
+settings the carriers run (space, 2, width 100, with
+the JavaScript formatter form), its includes scoped
+to the gate tree minus its fixtures, and the
+overrides entry above. The pinned binary is planted
+untracked under var/ and linked as the root
+node_modules, so the biome leg runs in the starter
+itself: a gate file is measured under the contract
+before it syncs, and a landing that adds or edits a
+gate file runs the leg in the starter as part of its
+proof. A file that reaches a carrier misformatted is
+a starter-side defect of this contract, cured here,
+never re-cured per sync.
 
 Per-site classes narrower than a rule (a literal that
 is test data, a deliberate RegExp construction) ride
@@ -550,12 +574,30 @@ artifact, barred by the mockup-approval standard.
 Marked means a `figcaption` element, or an element
 whose class or id tokens include caption, annotation,
 explainer, commentary, note, or hint. The bar is 10
-words of visible text: a label naming what the
-artifact shows passes; a sentence explaining it
-convicts. The Node extraction reads to the first
-matching close tag, so a marked element nesting its
-own tag stands outside the stated bound; unmarked
+words of visible text by default: a label naming what
+the artifact shows passes; a sentence explaining it
+convicts. The bar's value stands in the tracked
+scanner-config file, `tools/gate/scanner-config.json`,
+spec-owned and synced with the gate: the configured
+value wins, and an absent file, an absent key, or an
+invalid value reads as the default, never as off. The
+file is machinery configuration, not an inventory: it
+is tracked, and it changes only when the value really
+needs to change. The Node extraction reads to the
+first matching close tag, so a marked element nesting
+its own tag stands outside the stated bound; unmarked
 prose is the critic's census class, not this leg's.
+
+A finding is a flag, not a cut: before text flagged
+under this guard is cut, its provenance is
+established. Text that is the client's own literal
+words, and text that stood in the artifact's original
+shell, are out of the cut population by classification,
+not by exception; only agent-added explainer prose is
+cut. Where provenance cannot separate the classes,
+the instrument adjusts instead of cutting: the bar is
+raised, or the element basis narrows, until what
+remains flagged is agent-added.
 
 The bar and the class set are measured, not picked
 (a prose-guard trial over a programme's app surfaces,
