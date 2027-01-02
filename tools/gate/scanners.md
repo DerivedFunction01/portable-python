@@ -589,10 +589,18 @@ ground, not on a clearance: paragraph prose in
 frontends and on artifacts is priced string by string
 by the critic's census under the ruling, and the
 trial's hits stand as census evidence for the owning
-seat. The leg gates repo surfaces; an artifact folder
-outside a repo is measured by running the same leg
-against the folder as root, and stands under the
-authoring rule, not under a gate.
+seat. The companion frontend guard prices the source
+side through the critic's census, not a gate leg: its
+population is hardcoded literals in copy positions,
+provenance draws it (served content stands out at its
+natural length), and a re-priced trial over that
+population found task-necessary text standing longer
+than convicted explainer text, so length there is a
+census intake, never a verdict. The leg gates repo
+surfaces; an artifact folder outside a repo is
+measured by running the same leg against the folder
+as root, and stands under the authoring rule, not
+under a gate.
 
 ## living_dates
 
